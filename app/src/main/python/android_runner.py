@@ -3,7 +3,6 @@ import os
 import queue
 import re
 import runpy
-import shutil
 import sys
 import traceback
 
@@ -47,28 +46,6 @@ def request_stop():
     _input_queue.put("")
 
 
-def _prepare_workspace(data_dir: str):
-    src_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bot_src")
-    os.makedirs(data_dir, exist_ok=True)
-    preserve_files = {
-        "accounts.json",
-        "clan_history.json",
-        "clan_state.json",
-        "glory.json",
-        "token_cache.json",
-    }
-    for root, dirs, files in os.walk(src_dir):
-        rel = os.path.relpath(root, src_dir)
-        dst_root = data_dir if rel == "." else os.path.join(data_dir, rel)
-        os.makedirs(dst_root, exist_ok=True)
-        for fname in files:
-            src_f = os.path.join(root, fname)
-            dst_f = os.path.join(dst_root, fname)
-            if rel == "." and fname in preserve_files and os.path.exists(dst_f):
-                continue
-            shutil.copyfile(src_f, dst_f)
-
-
 def start_bot(data_dir: str, callback):
     global _stop_requested
     _stop_requested = False
@@ -90,8 +67,6 @@ def start_bot(data_dir: str, callback):
     builtins.input = custom_input
 
     try:
-        callback.onLog("[*] Preparing Rauf Glory V2 workspace...")
-        _prepare_workspace(data_dir)
         os.chdir(data_dir)
         if data_dir not in sys.path:
             sys.path.insert(0, data_dir)

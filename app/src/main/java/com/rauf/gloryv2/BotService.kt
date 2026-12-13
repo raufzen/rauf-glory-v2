@@ -15,7 +15,9 @@ import com.chaquo.python.PyObject
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
 import java.io.File
+import java.io.FileOutputStream
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.zip.ZipInputStream
 
 class BotService : Service() {
 
@@ -27,7 +29,6 @@ class BotService : Service() {
     companion object {
         const val ACTION_START = "com.rauf.gloryv2.START"
         const val ACTION_STOP = "com.rauf.gloryv2.STOP"
-        const val EXTRA_INPUT = "input"
         private const val CHANNEL_ID = "rauf_glory_bot"
         private const val NOTIF_ID = 1001
 
@@ -133,6 +134,43 @@ class BotService : Service() {
         }
     }
 
+    private fun extractBotAssets(dataDir: File) {
+        if (!dataDir.exists()) dataDir.mkdirs()
+        val preserveFiles = setOf(
+            "accounts.json",
+            "clan_history.json",
+            "clan_state.json",
+            "glory.json",
+            "token_cache.json"
+        )
+        assets.open("bot_src.zip").use { rawIn ->
+            ZipInputStream(rawIn).use { zis ->
+                val buf = ByteArray(8192)
+                while (true) {
+                    val entry = zis.nextEntry ?: break
+                    val outFile = File(dataDir, entry.name)
+                    if (entry.isDirectory) {
+                        outFile.mkdirs()
+                    } else {
+                        outFile.parentFile?.mkdirs()
+                        if (entry.name in preserveFiles && outFile.exists()) {
+                            zis.closeEntry()
+                            continue
+                        }
+                        FileOutputStream(outFile).use { fos ->
+                            while (true) {
+                                val len = zis.read(buf)
+                                if (len <= 0) break
+                                fos.write(buf, 0, len)
+                            }
+                        }
+                    }
+                    zis.closeEntry()
+                }
+            }
+        }
+    }
+
     private fun startBotThread() {
         if (isRunning) return
         isRunning = true
@@ -143,13 +181,16 @@ class BotService : Service() {
 
         workerThread = Thread {
             try {
+                val dataDir = File(filesDir, "bot_data")
+                appendLog("[*] Extracting Rauf Glory V2 workspace...")
+                extractBotAssets(dataDir)
+
                 if (!Python.isStarted()) {
                     Python.start(AndroidPlatform(applicationContext))
                 }
                 val py = Python.getInstance()
                 val mod = py.getModule("android_runner")
                 runnerModule = mod
-                val dataDir = File(filesDir, "bot_data").absolutePath
 
                 val cb = object : RunnerCallback {
                     override fun onLog(line: String) {
@@ -162,7 +203,7 @@ class BotService : Service() {
                         stopSelf()
                     }
                 }
-                mod.callAttr("start_bot", dataDir, cb)
+                mod.callAttr("start_bot", dataDir.absolutePath, cb)
             } catch (e: Exception) {
                 isRunning = false
                 appendLog("[!] Fatal error: ${e.message}")
