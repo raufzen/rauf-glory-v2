@@ -1,0 +1,402 @@
+package com.rauf.gloryv2
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import androidx.core.app.NotificationCompat
+import com.chaquo.python.PyObject
+import com.chaquo.python.Python
+import com.chaquo.python.android.AndroidPlatform
+import java.io.BufferedInputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.zip.ZipInputStream
+
+class BotService : Service() {
+
+    interface RunnerCallback {
+        fun onLog(line: String)
+        fun onStopped()
+    }
+
+    companion object {
+        const val ACTION_START = "com.rauf.gloryv2.START"
+        const val ACTION_STOP = "com.rauf.gloryv2.STOP"
+        const val PREFS_NAME = "rauf_glory_prefs"
+        const val KEY_ENTRY_SCRIPT = "entry_script"
+        const val BUILTIN_RAM_ENTRY = "__builtin__"
+        private const val CHANNEL_ID = "rauf_glory_bot"
+        private const val NOTIF_ID = 1001
+
+        private val MASKED_SEED = byteArrayOf(
+            0xF5.toByte(), 0xE6.toByte(), 0xF2.toByte(), 0xE1.toByte(),
+            0xF8.toByte(), 0xE0.toByte(), 0xEB.toByte(), 0xE8.toByte(),
+            0xF5.toByte(), 0xFE.toByte(), 0xF8.toByte(), 0xF7.toByte(),
+            0xF5.toByte(), 0xE8.toByte(), 0xF8.toByte(), 0x95.toByte(),
+            0x97.toByte(), 0x95.toByte(), 0x91.toByte(), 0xF8.toByte(),
+            0xF5.toByte(), 0xE6.toByte(), 0xEA.toByte(), 0xF8.toByte(),
+            0xEC.toByte(), 0xE2.toByte(), 0xFE.toByte(), 0x86.toByte(),
+            0xE7.toByte(), 0x84.toByte(), 0x9E.toByte(), 0x9E.toByte()
+        )
+
+        private val LEGACY_BUILTIN_PY = setOf(
+            "app.py", "auto_deps.py", "br_engine.py", "guest_generator.py",
+            "homor_rudp.py", "message_ids.py", "StartMatch_pb2.py",
+            "data_pb2.py", "infoClan_pb2.py", "reqClan_pb2.py", "thunderFF_pb2.py"
+        )
+
+        @Volatile
+        var isRunning: Boolean = false
+            private set
+
+        @Volatile
+        var userStoppedExplicitly: Boolean = false
+
+        private val logBuffer = ArrayList<String>()
+        private val listeners = CopyOnWriteArrayList<(String, Boolean) -> Unit>()
+        private var runnerModule: PyObject? = null
+
+        fun addListener(listener: (String, Boolean) -> Unit) {
+            listeners.add(listener)
+        }
+
+        fun removeListener(listener: (String, Boolean) -> Unit) {
+            listeners.remove(listener)
+        }
+
+        fun getLogsSnapshot(): String {
+            synchronized(logBuffer) {
+                return logBuffer.joinToString("\n")
+            }
+        }
+
+        fun getTailSnapshot(maxLines: Int = 12): String {
+            synchronized(logBuffer) {
+                val start = (logBuffer.size - maxLines).coerceAtLeast(0)
+                return logBuffer.subList(start, logBuffer.size).joinToString("\n")
+            }
+        }
+
+        fun clearLogs() {
+            synchronized(logBuffer) {
+                logBuffer.clear()
+            }
+            for (l in listeners) {
+                l("", isRunning)
+            }
+        }
+
+        fun appendLog(line: String) {
+            synchronized(logBuffer) {
+                logBuffer.add(line)
+                if (logBuffer.size > 350) {
+                    logBuffer.removeAt(0)
+                }
+            }
+            for (l in listeners) {
+                l(line, isRunning)
+            }
+        }
+
+        fun sendInput(text: String) {
+            try {
+                runnerModule?.callAttr("push_input", text)
+            } catch (_: Exception) {
+            }
+        }
+
+        fun getEntryScript(context: Context): String {
+            val saved = context.getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .getString(KEY_ENTRY_SCRIPT, BUILTIN_RAM_ENTRY) ?: BUILTIN_RAM_ENTRY
+            return if (saved == "app.py" && !File(context.filesDir, "bot_data/app.py").exists()) {
+                BUILTIN_RAM_ENTRY
+            } else {
+                saved
+            }
+        }
+
+        fun setEntryScript(context: Context, script: String) {
+            context.getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .edit().putString(KEY_ENTRY_SCRIPT, script).apply()
+        }
+
+        fun getRuntimeModulesJson(context: Context): String? {
+            return try {
+                if (!Python.isStarted()) {
+                    Python.start(AndroidPlatform(context.applicationContext))
+                }
+                val py = Python.getInstance()
+                val mod = py.getModule("android_runner")
+                mod.callAttr("get_runtime_modules").toString()
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        fun installPackagesAsync(context: Context, specsText: String, onDone: () -> Unit = {}) {
+            Thread {
+                try {
+                    if (!Python.isStarted()) {
+                        Python.start(AndroidPlatform(context.applicationContext))
+                    }
+                    val py = Python.getInstance()
+                    val mod = py.getModule("android_runner")
+                    val dataDir = File(context.filesDir, "bot_data")
+                    if (!dataDir.exists()) dataDir.mkdirs()
+                    val cb = object : RunnerCallback {
+                        override fun onLog(line: String) {
+                            appendLog(line)
+                        }
+                        override fun onStopped() {}
+                    }
+                    mod.callAttr("install_packages", specsText, dataDir.absolutePath, cb)
+                } catch (e: Exception) {
+                    appendLog("\u001B[91m[!] Package install error: ${e.message}\u001B[0m")
+                } finally {
+                    onDone()
+                }
+            }.start()
+        }
+    }
+
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
+    private var workerThread: Thread? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                userStoppedExplicitly = true
+                stopBot()
+                return START_NOT_STICKY
+            }
+            ACTION_START, null -> {
+                userStoppedExplicitly = false
+                startForegroundNotification()
+                startBotThread()
+            }
+        }
+        return START_STICKY
+    }
+
+    private fun startForegroundNotification() {
+        val mgr = getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val ch = NotificationChannel(
+                CHANNEL_ID,
+                "Rauf Glory Pro Engine",
+                NotificationManager.IMPORTANCE_LOW
+            )
+            mgr.createNotificationChannel(ch)
+        }
+
+        val openIntent = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            },
+            PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val stopIntent = PendingIntent.getService(
+            this,
+            1,
+            Intent(this, BotService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("RAUF GLORY PRO — Running (100% RAM)")
+            .setContentText("Engine active in background • 127.0.0.1:20000")
+            .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setContentIntent(openIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopIntent)
+            .setOngoing(true)
+            .build()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            startForeground(NOTIF_ID, notif)
+        }
+    }
+
+    private fun extractRuntimeAssets(dataDir: File, forceOverwrite: Boolean = false) {
+        if (!dataDir.exists()) dataDir.mkdirs()
+
+        // Wipe legacy unencrypted built-in .py files from older versions
+        val cleanMarker = File(dataDir, ".v40_ram_clean")
+        if (!cleanMarker.exists()) {
+            for (name in LEGACY_BUILTIN_PY) {
+                File(dataDir, name).delete()
+            }
+            File(dataDir, "__pycache__").deleteRecursively()
+            cleanMarker.writeText("ok")
+        }
+
+        val assetsMarker = File(dataDir, ".v40_assets")
+        if (assetsMarker.exists() && !forceOverwrite) return
+
+        val preserveFiles = setOf(
+            "accounts.json",
+            "clan_history.json",
+            "clan_state.json",
+            "glory.json",
+            "token_cache.json"
+        )
+        assets.open("bot_assets.zip").use { rawIn ->
+            ZipInputStream(BufferedInputStream(rawIn, 65536)).use { zis ->
+                val buf = ByteArray(32768)
+                while (true) {
+                    val entry = zis.nextEntry ?: break
+                    val outFile = File(dataDir, entry.name)
+                    if (entry.isDirectory) {
+                        outFile.mkdirs()
+                    } else {
+                        outFile.parentFile?.mkdirs()
+                        if (!forceOverwrite && entry.name in preserveFiles && outFile.exists()) {
+                            zis.closeEntry()
+                            continue
+                        }
+                        FileOutputStream(outFile).use { fos ->
+                            while (true) {
+                                val len = zis.read(buf)
+                                if (len <= 0) break
+                                fos.write(buf, 0, len)
+                            }
+                        }
+                    }
+                    zis.closeEntry()
+                }
+            }
+        }
+        assetsMarker.writeText("ok")
+    }
+
+    private fun deriveSeedBytes(): ByteArray {
+        val out = ByteArray(MASKED_SEED.size)
+        val mask = 0xA7
+        for (i in MASKED_SEED.indices) {
+            out[i] = (MASKED_SEED[i].toInt() xor mask).toByte()
+        }
+        return out
+    }
+
+    @Suppress("DEPRECATION")
+    private fun acquireLocks() {
+        try {
+            val pm = getSystemService(PowerManager::class.java)
+            if (wakeLock == null) {
+                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "RaufGloryPro::EngineLock")
+            }
+            if (wakeLock?.isHeld != true) wakeLock?.acquire(24 * 60 * 60 * 1000L)
+
+            val wm = applicationContext.getSystemService(WifiManager::class.java)
+            if (wifiLock == null) {
+                val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                } else {
+                    WifiManager.WIFI_MODE_FULL_HIGH_PERF
+                }
+                wifiLock = wm.createWifiLock(mode, "RaufGloryPro::WifiLock")
+            }
+            if (wifiLock?.isHeld != true) wifiLock?.acquire()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun releaseLocks() {
+        try {
+            wakeLock?.let { if (it.isHeld) it.release() }
+            wifiLock?.let { if (it.isHeld) it.release() }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun startBotThread() {
+        if (isRunning) return
+        isRunning = true
+        acquireLocks()
+
+        workerThread = Thread {
+            try {
+                val dataDir = File(filesDir, "bot_data")
+                appendLog("\u001B[38;5;45m[*] Preparing Rauf Glory Pro (100% RAM)...\u001B[0m")
+                extractRuntimeAssets(dataDir)
+
+                if (!Python.isStarted()) {
+                    Python.start(AndroidPlatform(applicationContext))
+                }
+                val py = Python.getInstance()
+                val mod = py.getModule("android_runner")
+                runnerModule = mod
+
+                val entryScript = getEntryScript(applicationContext)
+                val cb = object : RunnerCallback {
+                    override fun onLog(line: String) {
+                        appendLog(line)
+                    }
+
+                    override fun onStopped() {
+                        isRunning = false
+                        releaseLocks()
+                        appendLog("\u001B[93m[*] Engine stopped.\u001B[0m")
+                        stopSelf()
+                    }
+                }
+
+                if (entryScript == BUILTIN_RAM_ENTRY) {
+                    val rgxBytes = assets.open("bot_core.rgx").use { it.readBytes() }
+                    val seedBytes = deriveSeedBytes()
+                    mod.callAttr("start_ram_bot", rgxBytes, seedBytes, dataDir.absolutePath, cb)
+                } else {
+                    mod.callAttr("start_bot", dataDir.absolutePath, entryScript, cb)
+                }
+            } catch (e: Exception) {
+                isRunning = false
+                releaseLocks()
+                appendLog("\u001B[91m[!] Fatal error: ${e.message}\u001B[0m")
+                stopSelf()
+            }
+        }.apply {
+            name = "RaufGloryProThread"
+            isDaemon = true
+            start()
+        }
+    }
+
+    private fun stopBot() {
+        try {
+            runnerModule?.callAttr("request_stop")
+        } catch (_: Exception) {
+        }
+        isRunning = false
+        releaseLocks()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+        appendLog("\u001B[93m[!] Stop requested.\u001B[0m")
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        isRunning = false
+        releaseLocks()
+    }
+}

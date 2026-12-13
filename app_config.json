@@ -1,0 +1,7 @@
+{
+  "update_version_code": 5,
+  "update_version_name": "4.0",
+  "update_apk_url": "https://github.com/raufzen/rauf-glory-v2/releases/latest/download/Rauf_Glory_V2.apk",
+  "force_update": false,
+  "update_changelog": "• Rebranded to RAUF GLORY PRO (clean pro branding)\n• AES-256 Encrypted Engine running 100% in RAM (zero plain .py files on disk)\n• Python Modules & 100% RAM Runtime status dashboard\n• ProGuard/R8 APK obfuscation + seamless OTA updates"
+}
