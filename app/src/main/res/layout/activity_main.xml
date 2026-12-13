@@ -2,17 +2,24 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0B1117"
+    android:background="#090E14"
     android:orientation="vertical">
 
     <!-- Header Bar -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="#121A24"
+        android:layout_margin="10dp"
+        android:background="@drawable/bg_card"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:padding="12dp">
+
+        <ImageView
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="10dp"
+            android:src="@drawable/app_logo" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -25,25 +32,26 @@
                 android:layout_height="wrap_content"
                 android:text="RAUF GLORY V2"
                 android:textColor="#F8FAFC"
-                android:textSize="17sp"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvStatus"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="STOPPED • 127.0.0.1:20000"
-                android:textColor="#94A3B8"
-                android:textSize="12sp" />
+                android:text="STARTING • 127.0.0.1:20000"
+                android:textColor="#10B981"
+                android:textSize="11sp" />
         </LinearLayout>
 
         <Button
             android:id="@+id/btnToggleBot"
             android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:backgroundTint="#10B981"
-            android:text="Start Bot"
-            android:textColor="#0B1117"
+            android:layout_height="38dp"
+            android:backgroundTint="#EF4444"
+            android:text="Stop Bot"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -51,10 +59,11 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="#0F172A"
+        android:layout_marginHorizontal="10dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/bg_card"
         android:orientation="horizontal"
-        android:paddingHorizontal="8dp"
-        android:paddingVertical="6dp">
+        android:padding="4dp">
 
         <Button
             android:id="@+id/btnTabTerminal"
@@ -64,7 +73,9 @@
             android:layout_weight="1"
             android:backgroundTint="#1E293B"
             android:text="Terminal"
-            android:textColor="#10B981" />
+            android:textColor="#10B981"
+            android:textSize="13sp"
+            android:textStyle="bold" />
 
         <Button
             android:id="@+id/btnTabDashboard"
@@ -72,9 +83,11 @@
             android:layout_height="38dp"
             android:layout_marginStart="4dp"
             android:layout_weight="1"
-            android:backgroundTint="#0F172A"
+            android:backgroundTint="#121B26"
             android:text="Dashboard (127.0.0.1)"
-            android:textColor="#94A3B8" />
+            android:textColor="#94A3B8"
+            android:textSize="13sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <!-- Terminal Container -->
@@ -82,8 +95,12 @@
         android:id="@+id/layoutTerminal"
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_marginHorizontal="10dp"
+        android:layout_marginBottom="10dp"
         android:layout_weight="1"
+        android:background="@drawable/bg_card"
         android:orientation="vertical"
+        android:padding="6dp"
         android:visibility="visible">
 
         <ScrollView
@@ -91,7 +108,7 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:background="#070B10"
+            android:background="#060A0F"
             android:padding="10dp">
 
             <TextView
@@ -99,7 +116,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:fontFamily="monospace"
-                android:text="Tap 'Start Bot' to launch Rauf Glory V2.\n"
+                android:text="Starting Rauf Glory V2...\n"
                 android:textColor="#E2E8F0"
                 android:textIsSelectable="true"
                 android:textSize="12sp" />
@@ -108,10 +125,9 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="#121A24"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:padding="8dp">
+            android:paddingTop="8dp">
 
             <EditText
                 android:id="@+id/etInput"
@@ -119,7 +135,7 @@
                 android:layout_height="42dp"
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1"
-                android:background="#0B1117"
+                android:background="@drawable/bg_input"
                 android:fontFamily="monospace"
                 android:hint="Type reply (e.g. 1, IND, guild ID)..."
                 android:imeOptions="actionSend"
@@ -136,7 +152,7 @@
                 android:layout_height="42dp"
                 android:backgroundTint="#10B981"
                 android:text="Send"
-                android:textColor="#0B1117"
+                android:textColor="#090E14"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
@@ -146,18 +162,21 @@
         android:id="@+id/layoutDashboard"
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_marginHorizontal="10dp"
+        android:layout_marginBottom="10dp"
         android:layout_weight="1"
+        android:background="@drawable/bg_card"
         android:orientation="vertical"
+        android:padding="6dp"
         android:visibility="gone">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="#121A24"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="10dp"
-            android:paddingVertical="4dp">
+            android:paddingHorizontal="6dp"
+            android:paddingBottom="6dp">
 
             <TextView
                 android:layout_width="0dp"
@@ -183,7 +202,7 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:background="#0B1117" />
+            android:background="#090E14" />
     </LinearLayout>
 
 </LinearLayout>

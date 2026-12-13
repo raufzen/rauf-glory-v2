@@ -4827,7 +4827,7 @@ async def main():
     try:
         web_runner = aiohttp.web.AppRunner(create_web_app())
         await web_runner.setup()
-        await aiohttp.web.TCPSite(web_runner, "0.0.0.0", WEB_PORT).start()
+        await aiohttp.web.TCPSite(web_runner, "0.0.0.0", WEB_PORT, reuse_address=True).start()
         print_success(f"Dashboard: http://127.0.0.1:{WEB_PORT}")
     except Exception as e:
         print_warning(f"Dashboard start failed: {e}")

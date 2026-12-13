@@ -1,0 +1,7 @@
+{
+  "update_version_code": 2,
+  "update_version_name": "2.1",
+  "update_apk_url": "https://github.com/raufzen/rauf-glory-v2/releases/latest/download/Rauf_Glory_V2.apk",
+  "force_update": false,
+  "update_changelog": "• Splash screen + logo + upgraded dark UI\n• Auto-restart & auto-reconnect Dashboard\n• GitHub auto-update popup"
+}

@@ -7,9 +7,13 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
@@ -35,6 +39,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnSend: Button
     private lateinit var btnRefreshWeb: Button
     private lateinit var webDashboard: WebView
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var showingDashboard = false
 
     private val logListener: (String, Boolean) -> Unit = { _, running ->
         runOnUiThread {
@@ -63,13 +70,28 @@ class MainActivity : AppCompatActivity() {
         webDashboard = findViewById(R.id.webDashboard)
 
         requestNotificationPermissionIfNeeded()
+        UpdateChecker.check(this)
 
         webDashboard.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
             databaseEnabled = true
         }
-        webDashboard.webViewClient = WebViewClient()
+        webDashboard.webViewClient = object : WebViewClient() {
+            override fun onReceivedError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                error: WebResourceError?
+            ) {
+                if (request?.isForMainFrame == true && showingDashboard && BotService.isRunning) {
+                    handler.postDelayed({
+                        if (showingDashboard && BotService.isRunning) {
+                            webDashboard.loadUrl("http://127.0.0.1:20000")
+                        }
+                    }, 1500L)
+                }
+            }
+        }
         webDashboard.webChromeClient = WebChromeClient()
 
         btnToggleBot.setOnClickListener {
@@ -77,23 +99,23 @@ class MainActivity : AppCompatActivity() {
                 startService(Intent(this, BotService::class.java).setAction(BotService.ACTION_STOP))
                 updateStatusUi(false)
             } else {
-                val intent = Intent(this, BotService::class.java).setAction(BotService.ACTION_START)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    startForegroundService(intent)
-                } else {
-                    startService(intent)
-                }
-                updateStatusUi(true)
+                ensureBotStarted()
             }
         }
 
         btnTabTerminal.setOnClickListener { showTab(terminal = true) }
         btnTabDashboard.setOnClickListener {
             showTab(terminal = false)
+            if (!BotService.isRunning) {
+                ensureBotStarted()
+            }
             webDashboard.loadUrl("http://127.0.0.1:20000")
         }
 
         btnRefreshWeb.setOnClickListener {
+            if (!BotService.isRunning) {
+                ensureBotStarted()
+            }
             webDashboard.loadUrl("http://127.0.0.1:20000")
         }
 
@@ -116,7 +138,21 @@ class MainActivity : AppCompatActivity() {
             tvLogs.text = existing
             scrollLogs.post { scrollLogs.fullScroll(View.FOCUS_DOWN) }
         }
-        updateStatusUi(BotService.isRunning)
+
+        // Auto-start bot service on launch so 127.0.0.1:20000 is always ready
+        ensureBotStarted()
+    }
+
+    private fun ensureBotStarted() {
+        if (!BotService.isRunning) {
+            val intent = Intent(this, BotService::class.java).setAction(BotService.ACTION_START)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+        }
+        updateStatusUi(true)
     }
 
     override fun onStart() {
@@ -130,10 +166,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showTab(terminal: Boolean) {
+        showingDashboard = !terminal
         layoutTerminal.visibility = if (terminal) View.VISIBLE else View.GONE
         layoutDashboard.visibility = if (terminal) View.GONE else View.VISIBLE
 
+        btnTabTerminal.setBackgroundColor(if (terminal) Color.parseColor("#1E293B") else Color.parseColor("#121B26"))
         btnTabTerminal.setTextColor(if (terminal) Color.parseColor("#10B981") else Color.parseColor("#94A3B8"))
+        btnTabDashboard.setBackgroundColor(if (!terminal) Color.parseColor("#1E293B") else Color.parseColor("#121B26"))
         btnTabDashboard.setTextColor(if (!terminal) Color.parseColor("#10B981") else Color.parseColor("#94A3B8"))
     }
 
@@ -143,11 +182,13 @@ class MainActivity : AppCompatActivity() {
             tvStatus.setTextColor(Color.parseColor("#10B981"))
             btnToggleBot.text = "Stop Bot"
             btnToggleBot.setBackgroundColor(Color.parseColor("#EF4444"))
+            btnToggleBot.setTextColor(Color.WHITE)
         } else {
             tvStatus.text = "STOPPED • 127.0.0.1:20000"
             tvStatus.setTextColor(Color.parseColor("#94A3B8"))
             btnToggleBot.text = "Start Bot"
             btnToggleBot.setBackgroundColor(Color.parseColor("#10B981"))
+            btnToggleBot.setTextColor(Color.parseColor("#090E14"))
         }
     }
 
