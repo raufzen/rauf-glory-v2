@@ -66,7 +66,7 @@ def _prepare_workspace(data_dir: str):
             dst_f = os.path.join(dst_root, fname)
             if rel == "." and fname in preserve_files and os.path.exists(dst_f):
                 continue
-            shutil.copy2(src_f, dst_f)
+            shutil.copyfile(src_f, dst_f)
 
 
 def start_bot(data_dir: str, callback):
