@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -28,11 +31,24 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Build Signed Release APK
+        run: gradle assembleRelease --no-daemon
 
-      - name: Upload APK
+      - name: Copy Release APK
+        run: cp app/build/outputs/apk/release/app-release.apk Rauf_Glory_V2.apk
+
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: RaufGloryV2-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: Rauf_Glory_V2.apk
+
+      - name: Publish to GitHub Release (latest)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest Rauf_Glory_V2.apk --clobber
+          else
+            gh release create latest Rauf_Glory_V2.apk --title "Rauf Glory V2 Latest" --notes "Latest signed release of Rauf Glory V2"
+          fi

@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.core.content.FileProvider
 import org.json.JSONObject
 import java.io.File
@@ -18,14 +19,19 @@ object UpdateChecker {
     private const val CONFIG_URL =
         "https://raw.githubusercontent.com/raufzen/rauf-glory-v2/main/app_config.json"
 
-    fun check(activity: Activity) {
+    fun check(activity: Activity, manual: Boolean = false) {
         Thread {
             try {
-                val conn = (URL(CONFIG_URL).openConnection() as HttpURLConnection).apply {
+                val conn = (URL("$CONFIG_URL?t=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
                     connectTimeout = 8000
                     readTimeout = 8000
                 }
-                if (conn.responseCode != 200) return@Thread
+                if (conn.responseCode != 200) {
+                    if (manual) activity.runOnUiThread {
+                        Toast.makeText(activity, "Unable to reach update server.", Toast.LENGTH_SHORT).show()
+                    }
+                    return@Thread
+                }
                 val body = conn.inputStream.bufferedReader().readText()
                 conn.disconnect()
 
@@ -59,8 +65,15 @@ object UpdateChecker {
                         }
                         builder.show()
                     }
+                } else if (manual) {
+                    activity.runOnUiThread {
+                        Toast.makeText(activity, "You're on the latest version (v${pInfo.versionName})!", Toast.LENGTH_SHORT).show()
+                    }
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                if (manual) activity.runOnUiThread {
+                    Toast.makeText(activity, "Update check failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
             }
         }.start()
     }
@@ -70,6 +83,7 @@ object UpdateChecker {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !activity.packageManager.canRequestPackageInstalls()
         ) {
+            Toast.makeText(activity, "Allow 'Install unknown apps' for Rauf Glory V2, then retry.", Toast.LENGTH_LONG).show()
             val intent = Intent(
                 Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                 Uri.parse("package:${activity.packageName}")
@@ -80,7 +94,7 @@ object UpdateChecker {
 
         val progress = ProgressDialog(activity).apply {
             setTitle("Downloading Update")
-            setMessage("Please wait...")
+            setMessage("Fetching Rauf Glory V2 from GitHub...")
             setProgressStyle(ProgressDialog.STYLE_HORIZONTAL)
             max = 100
             setCancelable(false)

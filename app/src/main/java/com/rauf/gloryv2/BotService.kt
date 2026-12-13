@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -29,6 +30,8 @@ class BotService : Service() {
     companion object {
         const val ACTION_START = "com.rauf.gloryv2.START"
         const val ACTION_STOP = "com.rauf.gloryv2.STOP"
+        const val PREFS_NAME = "rauf_glory_prefs"
+        const val KEY_ENTRY_SCRIPT = "entry_script"
         private const val CHANNEL_ID = "rauf_glory_bot"
         private const val NOTIF_ID = 1001
 
@@ -54,10 +57,19 @@ class BotService : Service() {
             }
         }
 
+        fun clearLogs() {
+            synchronized(logBuffer) {
+                logBuffer.clear()
+            }
+            for (l in listeners) {
+                l("", isRunning)
+            }
+        }
+
         fun appendLog(line: String) {
             synchronized(logBuffer) {
                 logBuffer.add(line)
-                if (logBuffer.size > 400) {
+                if (logBuffer.size > 350) {
                     logBuffer.removeAt(0)
                 }
             }
@@ -71,6 +83,41 @@ class BotService : Service() {
                 runnerModule?.callAttr("push_input", text)
             } catch (_: Exception) {
             }
+        }
+
+        fun getEntryScript(context: Context): String {
+            return context.getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .getString(KEY_ENTRY_SCRIPT, "app.py") ?: "app.py"
+        }
+
+        fun setEntryScript(context: Context, script: String) {
+            context.getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .edit().putString(KEY_ENTRY_SCRIPT, script).apply()
+        }
+
+        fun installPackagesAsync(context: Context, specsText: String, onDone: () -> Unit = {}) {
+            Thread {
+                try {
+                    if (!Python.isStarted()) {
+                        Python.start(AndroidPlatform(context.applicationContext))
+                    }
+                    val py = Python.getInstance()
+                    val mod = py.getModule("android_runner")
+                    val dataDir = File(context.filesDir, "bot_data")
+                    if (!dataDir.exists()) dataDir.mkdirs()
+                    val cb = object : RunnerCallback {
+                        override fun onLog(line: String) {
+                            appendLog(line)
+                        }
+                        override fun onStopped() {}
+                    }
+                    mod.callAttr("install_packages", specsText, dataDir.absolutePath, cb)
+                } catch (e: Exception) {
+                    appendLog("\u001B[91m[!] Package install error: ${e.message}\u001B[0m")
+                } finally {
+                    onDone()
+                }
+            }.start()
         }
     }
 
@@ -134,8 +181,11 @@ class BotService : Service() {
         }
     }
 
-    private fun extractBotAssets(dataDir: File) {
+    private fun extractBotAssets(dataDir: File, forceOverwrite: Boolean = false) {
         if (!dataDir.exists()) dataDir.mkdirs()
+        val marker = File(dataDir, ".v23_extracted")
+        if (marker.exists() && !forceOverwrite) return
+
         val preserveFiles = setOf(
             "accounts.json",
             "clan_history.json",
@@ -153,7 +203,7 @@ class BotService : Service() {
                         outFile.mkdirs()
                     } else {
                         outFile.parentFile?.mkdirs()
-                        if (entry.name in preserveFiles && outFile.exists()) {
+                        if (!forceOverwrite && entry.name in preserveFiles && outFile.exists()) {
                             zis.closeEntry()
                             continue
                         }
@@ -169,6 +219,7 @@ class BotService : Service() {
                 }
             }
         }
+        marker.writeText("ok")
     }
 
     private fun startBotThread() {
@@ -182,7 +233,7 @@ class BotService : Service() {
         workerThread = Thread {
             try {
                 val dataDir = File(filesDir, "bot_data")
-                appendLog("[*] Extracting Rauf Glory V2 workspace...")
+                appendLog("\u001B[38;5;45m[*] Preparing Rauf Glory V2 workspace...\u001B[0m")
                 extractBotAssets(dataDir)
 
                 if (!Python.isStarted()) {
@@ -192,6 +243,7 @@ class BotService : Service() {
                 val mod = py.getModule("android_runner")
                 runnerModule = mod
 
+                val entryScript = getEntryScript(applicationContext)
                 val cb = object : RunnerCallback {
                     override fun onLog(line: String) {
                         appendLog(line)
@@ -199,14 +251,14 @@ class BotService : Service() {
 
                     override fun onStopped() {
                         isRunning = false
-                        appendLog("[*] Engine stopped.")
+                        appendLog("\u001B[93m[*] Engine stopped.\u001B[0m")
                         stopSelf()
                     }
                 }
-                mod.callAttr("start_bot", dataDir.absolutePath, cb)
+                mod.callAttr("start_bot", dataDir.absolutePath, entryScript, cb)
             } catch (e: Exception) {
                 isRunning = false
-                appendLog("[!] Fatal error: ${e.message}")
+                appendLog("\u001B[91m[!] Fatal error: ${e.message}\u001B[0m")
                 stopSelf()
             }
         }.apply {
@@ -228,7 +280,7 @@ class BotService : Service() {
         }
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
-        appendLog("[!] Stop requested.")
+        appendLog("\u001B[93m[!] Stop requested.\u001B[0m")
     }
 
     override fun onDestroy() {

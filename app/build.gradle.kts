@@ -13,15 +13,28 @@ android {
         minSdk = 24
         targetSdk = 34
         versionCode = 3
-        versionName = "2.2"
+        versionName = "2.3"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
     }
 
+    signingConfigs {
+        create("raufSign") {
+            storeFile = file("rauf.keystore")
+            storePassword = "123456"
+            keyAlias = "rauf"
+            keyPassword = "123456"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("raufSign")
+        }
         release {
+            signingConfig = signingConfigs.getByName("raufSign")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

@@ -1,7 +1,7 @@
 {
   "update_version_code": 3,
-  "update_version_name": "2.2",
+  "update_version_name": "2.3",
   "update_apk_url": "https://github.com/raufzen/rauf-glory-v2/releases/latest/download/Rauf_Glory_V2.apk",
   "force_update": false,
-  "update_changelog": "• Fixed bot_src.zip extraction on Android\n• Splash screen + logo + upgraded dark UI\n• Auto-restart & auto-reconnect Dashboard"
+  "update_changelog": "• Full 256-color ANSI Terminal & non-wrapping layout\n• Consistent APK signing for seamless OTA updates\n• Settings tab: Custom .py/.zip script manager & pip installer\n• Developer & Telegram community links"
 }
