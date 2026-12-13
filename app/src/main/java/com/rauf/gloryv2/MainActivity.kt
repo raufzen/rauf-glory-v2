@@ -3,9 +3,13 @@ package com.rauf.gloryv2
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -24,6 +28,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -38,10 +43,13 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.ZipInputStream
 
 class MainActivity : AppCompatActivity() {
 
+    private lateinit var ivHeaderLogo: ImageView
     private lateinit var tvStatus: TextView
     private lateinit var btnToggleBot: Button
     private lateinit var btnHomeEngine: Button
@@ -75,18 +83,42 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etPipPkg: EditText
 
     private val handler = Handler(Looper.getMainLooper())
-    private var currentTab = 0
+    private val logRenderExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "RaufLogRenderer").apply { isDaemon = true }
+    }
+    private val statsExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "RaufStatsPoller").apply { isDaemon = true }
+    }
+    private val renderScheduled = AtomicBoolean(false)
+    private val statsInFlight = AtomicBoolean(false)
 
-    private val logListener: (String, Boolean) -> Unit = { _, running ->
+    private var currentTab = 0
+    private var lastRenderedLogVersion = -1L
+    private var lastUiRunning: Boolean? = null
+    private var webLoadedOnce = false
+    private var webRetryCount = 0
+    private var modulesRefreshed = false
+
+    private val logRenderRunnable = Runnable {
+        renderScheduled.set(false)
+        performAsyncLogRender()
+    }
+
+    private val logListener: () -> Unit = {
+        scheduleLogRender(immediate = false)
+    }
+
+    private val stateListener: (Boolean) -> Unit = { running ->
         runOnUiThread {
-            updateStatusUi(running)
-            renderLogs()
+            if (!isFinishing && !isDestroyed) {
+                updateStatusUi(running)
+            }
         }
     }
 
     private val statsTicker = object : Runnable {
         override fun run() {
-            if (BotService.isRunning) {
+            if (currentTab == 0 && BotService.isRunning) {
                 fetchLiveStats()
             }
             handler.postDelayed(this, 2000L)
@@ -104,6 +136,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         bindViews()
+        loadCompactHeaderLogo()
         requestStartupPermissions()
         UpdateChecker.check(this, manual = false)
 
@@ -113,14 +146,15 @@ class MainActivity : AppCompatActivity() {
         setupSettingsTab()
         setupBottomNav()
 
-        renderLogs()
         refreshActiveScriptLabel()
         refreshBatteryStatus()
         showTab(0)
         ensureBotStarted()
+        scheduleLogRender(immediate = true)
     }
 
     private fun bindViews() {
+        ivHeaderLogo = findViewById(R.id.ivHeaderLogo)
         tvStatus = findViewById(R.id.tvStatus)
         btnToggleBot = findViewById(R.id.btnToggleBot)
         btnHomeEngine = findViewById(R.id.btnHomeEngine)
@@ -154,6 +188,23 @@ class MainActivity : AppCompatActivity() {
         etPipPkg = findViewById(R.id.etPipPkg)
     }
 
+    private fun loadCompactHeaderLogo() {
+        logRenderExecutor.execute {
+            try {
+                val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+                val bmp = BitmapFactory.decodeResource(resources, R.drawable.app_logo, opts)
+                if (bmp != null) {
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) {
+                            ivHeaderLogo.setImageBitmap(bmp)
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     private fun toggleBotState() {
         if (BotService.isRunning) {
             startService(Intent(this, BotService::class.java).setAction(BotService.ACTION_STOP))
@@ -170,7 +221,6 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnHomeWeb).setOnClickListener {
             showTab(2)
             if (!BotService.isRunning && !BotService.userStoppedExplicitly) ensureBotStarted()
-            webDashboard.loadUrl("http://127.0.0.1:20000")
         }
         findViewById<TextView>(R.id.tvOpenTerminalLink).setOnClickListener {
             showTab(1)
@@ -196,13 +246,16 @@ class MainActivity : AppCompatActivity() {
         btnTabDashboard.setOnClickListener {
             showTab(2)
             if (!BotService.isRunning && !BotService.userStoppedExplicitly) ensureBotStarted()
-            webDashboard.loadUrl("http://127.0.0.1:20000")
         }
         btnTabSettings.setOnClickListener {
             showTab(3)
             refreshActiveScriptLabel()
             refreshBatteryStatus()
-            refreshModuleStatusCards()
+            if (!modulesRefreshed) {
+                refreshModuleStatusCards()
+            } else {
+                updateRamModuleCard()
+            }
         }
     }
 
@@ -214,23 +267,30 @@ class MainActivity : AppCompatActivity() {
             databaseEnabled = true
         }
         webDashboard.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                webLoadedOnce = true
+                webRetryCount = 0
+            }
+
             override fun onReceivedError(
                 view: WebView?,
                 request: WebResourceRequest?,
                 error: WebResourceError?
             ) {
-                if (request?.isForMainFrame == true && currentTab == 2 && BotService.isRunning) {
+                if (request?.isForMainFrame == true && currentTab == 2 && BotService.isRunning && webRetryCount < 3) {
+                    webRetryCount++
                     handler.postDelayed({
-                        if (currentTab == 2 && BotService.isRunning) {
+                        if (!isFinishing && !isDestroyed && currentTab == 2 && BotService.isRunning) {
                             webDashboard.loadUrl("http://127.0.0.1:20000")
                         }
-                    }, 1500L)
+                    }, 1800L)
                 }
             }
         }
         webDashboard.webChromeClient = WebChromeClient()
         findViewById<Button>(R.id.btnRefreshWeb).setOnClickListener {
             if (!BotService.isRunning && !BotService.userStoppedExplicitly) ensureBotStarted()
+            webRetryCount = 0
             webDashboard.loadUrl("http://127.0.0.1:20000")
         }
     }
@@ -254,8 +314,19 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnQuick3).setOnClickListener { BotService.sendInput("3") }
         findViewById<Button>(R.id.btnQuick4).setOnClickListener { BotService.sendInput("4") }
         findViewById<Button>(R.id.btnQuickEnter).setOnClickListener { BotService.sendInput("") }
+        findViewById<Button>(R.id.btnCopyLogs).setOnClickListener {
+            val plain = AnsiRenderer.stripAnsi(BotService.getLogsSnapshot())
+            if (plain.isEmpty()) {
+                Toast.makeText(this, "No logs to copy", Toast.LENGTH_SHORT).show()
+            } else {
+                val cm = getSystemService(ClipboardManager::class.java)
+                cm.setPrimaryClip(ClipData.newPlainText("Rauf Glory Logs", plain))
+                Toast.makeText(this, "Logs copied to clipboard", Toast.LENGTH_SHORT).show()
+            }
+        }
         findViewById<Button>(R.id.btnClearLogs).setOnClickListener {
             BotService.clearLogs()
+            lastRenderedLogVersion = -1L
             tvLogs.text = ""
             tvHomeLogs.text = ""
         }
@@ -309,12 +380,23 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnTgAi).setOnClickListener { openUrl("https://t.me/buildwithrauf") }
     }
 
+    private fun updateRamModuleCard() {
+        findViewById<TextView>(R.id.tvModRamEngine).text = if (BotService.isRunning) {
+            "AES-256 Active in RAM ✓"
+        } else {
+            "AES-256 Ready Offline ✓"
+        }
+    }
+
     private fun refreshModuleStatusCards() {
-        Thread {
-            val raw = BotService.getRuntimeModulesJson(this) ?: return@Thread
+        updateRamModuleCard()
+        statsExecutor.execute {
+            val raw = BotService.getRuntimeModulesJson(this) ?: return@execute
             try {
                 val j = JSONObject(raw)
                 runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    modulesRefreshed = true
                     findViewById<TextView>(R.id.tvModCrypto).text = j.optString("pycryptodome", "Installed")
                     findViewById<TextView>(R.id.tvModRequests).text = j.optString("requests", "Installed")
                     findViewById<TextView>(R.id.tvModHttpx).text = j.optString("httpx", "Installed")
@@ -322,23 +404,20 @@ class MainActivity : AppCompatActivity() {
                     findViewById<TextView>(R.id.tvModProtobuf).text = j.optString("protobuf", "Installed")
                     findViewById<TextView>(R.id.tvModAiohttp).text = j.optString("aiohttp", "Installed")
                     findViewById<TextView>(R.id.tvModScraper).text = j.optString("google-play-scraper", "Installed")
-                    findViewById<TextView>(R.id.tvModRamEngine).text = if (BotService.isRunning) {
-                        "AES-256 Active in RAM ✓"
-                    } else {
-                        "AES-256 Ready Offline ✓"
-                    }
+                    updateRamModuleCard()
                 }
             } catch (_: Exception) {
             }
-        }.start()
+        }
     }
 
     private fun fetchLiveStats() {
-        Thread {
+        if (!statsInFlight.compareAndSet(false, true)) return
+        statsExecutor.execute {
             try {
                 val conn = (URL("http://127.0.0.1:20000/api/stats").openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 1000
-                    readTimeout = 1200
+                    connectTimeout = 500
+                    readTimeout = 800
                 }
                 if (conn.responseCode == 200) {
                     val body = conn.inputStream.bufferedReader().readText()
@@ -359,6 +438,7 @@ class MainActivity : AppCompatActivity() {
                     val upStr = String.format("%02d:%02d:%02d", h, m, s)
 
                     runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
                         tvStatGlory.text = glory.toString()
                         tvStatMatches.text = "Matches: $matches"
                         tvStatActive.text = active.toString()
@@ -372,8 +452,10 @@ class MainActivity : AppCompatActivity() {
                     conn.disconnect()
                 }
             } catch (_: Exception) {
+            } finally {
+                statsInFlight.set(false)
             }
-        }.start()
+        }
     }
 
     private fun handleImportedFile(uri: Uri) {
@@ -516,7 +598,7 @@ class MainActivity : AppCompatActivity() {
             val pm = getSystemService(PowerManager::class.java)
             if (!pm.isIgnoringBatteryOptimizations(packageName)) {
                 try {
-                    val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                    val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMATIONS).apply {
                         data = Uri.parse("package:$packageName")
                     }
                     startActivity(intent)
@@ -570,12 +652,14 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences(BotService.PREFS_NAME, MODE_PRIVATE)
         if (!prefs.getBoolean("asked_battery_v4", false)) {
             prefs.edit().putBoolean("asked_battery_v4", true).apply()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                val pm = getSystemService(PowerManager::class.java)
-                if (!pm.isIgnoringBatteryOptimizations(packageName)) {
-                    requestIgnoreBattery()
+            handler.postDelayed({
+                if (!isFinishing && !isDestroyed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    val pm = getSystemService(PowerManager::class.java)
+                    if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+                        requestIgnoreBattery()
+                    }
                 }
-            }
+            }, 2200L)
         }
     }
 
@@ -606,15 +690,51 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun renderLogs() {
-        val snap = BotService.getLogsSnapshot()
-        if (snap.isNotEmpty()) {
-            tvLogs.text = AnsiRenderer.render(snap)
-            scrollLogs.post { scrollLogs.fullScroll(View.FOCUS_DOWN) }
+    private fun scheduleLogRender(immediate: Boolean) {
+        if (currentTab != 0 && currentTab != 1) return
+        if (immediate) {
+            handler.removeCallbacks(logRenderRunnable)
+            renderScheduled.set(false)
+            performAsyncLogRender()
+            return
         }
-        val tail = BotService.getTailSnapshot(12)
-        if (tail.isNotEmpty()) {
-            tvHomeLogs.text = AnsiRenderer.render(tail)
+        if (renderScheduled.compareAndSet(false, true)) {
+            handler.postDelayed(logRenderRunnable, 160L)
+        }
+    }
+
+    private fun performAsyncLogRender() {
+        if (isFinishing || isDestroyed) return
+        val tab = currentTab
+        if (tab != 0 && tab != 1) return
+        val ver = BotService.getLogVersion()
+        if (ver == lastRenderedLogVersion) return
+
+        val lines = if (tab == 1) {
+            BotService.getLogsListSnapshot()
+        } else {
+            BotService.getTailListSnapshot(10)
+        }
+        if (lines.isEmpty()) {
+            lastRenderedLogVersion = ver
+            return
+        }
+
+        logRenderExecutor.execute {
+            val spanned = AnsiRenderer.renderLines(lines)
+            runOnUiThread {
+                if (isFinishing || isDestroyed || currentTab != tab) return@runOnUiThread
+                lastRenderedLogVersion = ver
+                if (tab == 1) {
+                    val wasAtBottom = !scrollLogs.canScrollVertically(1)
+                    tvLogs.setText(spanned, TextView.BufferType.SPANNABLE)
+                    if (wasAtBottom) {
+                        scrollLogs.post { scrollLogs.fullScroll(View.FOCUS_DOWN) }
+                    }
+                } else if (tab == 0) {
+                    tvHomeLogs.setText(spanned, TextView.BufferType.SPANNABLE)
+                }
+            }
         }
     }
 
@@ -634,20 +754,47 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        BotService.addListener(logListener)
+        BotService.addLogListener(logListener)
+        BotService.addStateListener(stateListener)
         handler.post(statsTicker)
+        scheduleLogRender(immediate = true)
     }
 
     override fun onResume() {
         super.onResume()
         updateStatusUi(BotService.isRunning)
         refreshBatteryStatus()
+        if (currentTab == 2) {
+            webDashboard.onResume()
+            webDashboard.resumeTimers()
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        webDashboard.onPause()
+        webDashboard.pauseTimers()
     }
 
     override fun onStop() {
         super.onStop()
-        BotService.removeListener(logListener)
+        BotService.removeLogListener(logListener)
+        BotService.removeStateListener(stateListener)
         handler.removeCallbacks(statsTicker)
+        handler.removeCallbacks(logRenderRunnable)
+        renderScheduled.set(false)
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        logRenderExecutor.shutdownNow()
+        statsExecutor.shutdownNow()
+        try {
+            webDashboard.stopLoading()
+            webDashboard.destroy()
+        } catch (_: Exception) {
+        }
+        super.onDestroy()
     }
 
     private fun showTab(idx: Int) {
@@ -660,29 +807,50 @@ class MainActivity : AppCompatActivity() {
         val buttons = listOf(btnTabHome, btnTabTerminal, btnTabDashboard, btnTabSettings)
         buttons.forEachIndexed { i, btn ->
             val active = (i == idx)
-            btn.setBackgroundColor(if (active) Color.parseColor("#1E293B") else Color.TRANSPARENT)
-            btn.setTextColor(if (active) Color.parseColor("#10B981") else Color.parseColor("#94A3B8"))
+            btn.backgroundTintList = ColorStateList.valueOf(
+                if (active) Color.parseColor("#1E293B") else Color.TRANSPARENT
+            )
+            btn.setTextColor(Color.parseColor(if (active) "#10B981" else "#94A3B8"))
+        }
+
+        if (idx == 2) {
+            webDashboard.onResume()
+            webDashboard.resumeTimers()
+            if (!webLoadedOnce) {
+                webRetryCount = 0
+                webDashboard.loadUrl("http://127.0.0.1:20000")
+            }
+        } else {
+            webDashboard.onPause()
+            webDashboard.pauseTimers()
+        }
+
+        if (idx == 0 || idx == 1) {
+            lastRenderedLogVersion = -1L
+            scheduleLogRender(immediate = true)
         }
     }
 
     private fun updateStatusUi(running: Boolean) {
+        if (lastUiRunning == running) return
+        lastUiRunning = running
         if (running) {
             tvStatus.text = "100% RAM • 127.0.0.1:20000"
             tvStatus.setTextColor(Color.parseColor("#10B981"))
             btnToggleBot.text = "Stop"
-            btnToggleBot.setBackgroundColor(Color.parseColor("#EF4444"))
+            btnToggleBot.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#EF4444"))
             btnToggleBot.setTextColor(Color.WHITE)
             btnHomeEngine.text = "Stop Engine"
-            btnHomeEngine.setBackgroundColor(Color.parseColor("#EF4444"))
+            btnHomeEngine.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#EF4444"))
             btnHomeEngine.setTextColor(Color.WHITE)
         } else {
             tvStatus.text = "STOPPED • 127.0.0.1:20000"
             tvStatus.setTextColor(Color.parseColor("#94A3B8"))
             btnToggleBot.text = "Start"
-            btnToggleBot.setBackgroundColor(Color.parseColor("#10B981"))
+            btnToggleBot.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#10B981"))
             btnToggleBot.setTextColor(Color.parseColor("#070B10"))
             btnHomeEngine.text = "Start Engine"
-            btnHomeEngine.setBackgroundColor(Color.parseColor("#10B981"))
+            btnHomeEngine.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#10B981"))
             btnHomeEngine.setTextColor(Color.parseColor("#070B10"))
         }
     }

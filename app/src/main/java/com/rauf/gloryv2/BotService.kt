@@ -19,7 +19,10 @@ import com.chaquo.python.android.AndroidPlatform
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.util.ArrayDeque
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
 import java.util.zip.ZipInputStream
 
 class BotService : Service() {
@@ -37,6 +40,7 @@ class BotService : Service() {
         const val BUILTIN_RAM_ENTRY = "__builtin__"
         private const val CHANNEL_ID = "rauf_glory_bot"
         private const val NOTIF_ID = 1001
+        private const val MAX_LOG_LINES = 220
 
         private val MASKED_SEED = byteArrayOf(
             0xF5.toByte(), 0xE6.toByte(), 0xF2.toByte(), 0xE1.toByte(),
@@ -62,17 +66,43 @@ class BotService : Service() {
         @Volatile
         var userStoppedExplicitly: Boolean = false
 
-        private val logBuffer = ArrayList<String>()
-        private val listeners = CopyOnWriteArrayList<(String, Boolean) -> Unit>()
+        private val logBuffer = ArrayDeque<String>(MAX_LOG_LINES + 8)
+        private val logVersion = AtomicLong(0L)
+        private val logListeners = CopyOnWriteArrayList<() -> Unit>()
+        private val stateListeners = CopyOnWriteArrayList<(Boolean) -> Unit>()
+
+        // Offload Chaquopy JNI calls (push_input / request_stop) off the UI thread to avoid GIL stalls
+        private val jniExecutor = Executors.newSingleThreadExecutor { r ->
+            Thread(r, "RaufJniBridge").apply { isDaemon = true }
+        }
+
+        @Volatile
         private var runnerModule: PyObject? = null
 
-        fun addListener(listener: (String, Boolean) -> Unit) {
-            listeners.add(listener)
+        fun addLogListener(listener: () -> Unit) {
+            logListeners.add(listener)
         }
 
-        fun removeListener(listener: (String, Boolean) -> Unit) {
-            listeners.remove(listener)
+        fun removeLogListener(listener: () -> Unit) {
+            logListeners.remove(listener)
         }
+
+        fun addStateListener(listener: (Boolean) -> Unit) {
+            stateListeners.add(listener)
+        }
+
+        fun removeStateListener(listener: (Boolean) -> Unit) {
+            stateListeners.remove(listener)
+        }
+
+        private fun notifyState(running: Boolean) {
+            isRunning = running
+            for (l in stateListeners) {
+                l(running)
+            }
+        }
+
+        fun getLogVersion(): Long = logVersion.get()
 
         fun getLogsSnapshot(): String {
             synchronized(logBuffer) {
@@ -80,38 +110,55 @@ class BotService : Service() {
             }
         }
 
-        fun getTailSnapshot(maxLines: Int = 12): String {
+        fun getLogsListSnapshot(): List<String> {
             synchronized(logBuffer) {
-                val start = (logBuffer.size - maxLines).coerceAtLeast(0)
-                return logBuffer.subList(start, logBuffer.size).joinToString("\n")
+                return ArrayList(logBuffer)
+            }
+        }
+
+        fun getTailListSnapshot(maxLines: Int = 10): List<String> {
+            synchronized(logBuffer) {
+                val sz = logBuffer.size
+                if (sz == 0) return emptyList()
+                val skip = (sz - maxLines).coerceAtLeast(0)
+                val out = ArrayList<String>(minOf(sz, maxLines))
+                var idx = 0
+                for (line in logBuffer) {
+                    if (idx++ >= skip) out.add(line)
+                }
+                return out
             }
         }
 
         fun clearLogs() {
             synchronized(logBuffer) {
                 logBuffer.clear()
+                logVersion.incrementAndGet()
             }
-            for (l in listeners) {
-                l("", isRunning)
+            for (l in logListeners) {
+                l()
             }
         }
 
         fun appendLog(line: String) {
             synchronized(logBuffer) {
-                logBuffer.add(line)
-                if (logBuffer.size > 350) {
-                    logBuffer.removeAt(0)
+                logBuffer.addLast(line)
+                while (logBuffer.size > MAX_LOG_LINES) {
+                    logBuffer.removeFirst()
                 }
+                logVersion.incrementAndGet()
             }
-            for (l in listeners) {
-                l(line, isRunning)
+            for (l in logListeners) {
+                l()
             }
         }
 
         fun sendInput(text: String) {
-            try {
-                runnerModule?.callAttr("push_input", text)
-            } catch (_: Exception) {
+            jniExecutor.execute {
+                try {
+                    runnerModule?.callAttr("push_input", text)
+                } catch (_: Exception) {
+                }
             }
         }
 
@@ -165,13 +212,18 @@ class BotService : Service() {
                 } finally {
                     onDone()
                 }
-            }.start()
+            }.apply {
+                name = "RaufPipInstaller"
+                isDaemon = true
+                start()
+            }
         }
     }
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
     private var workerThread: Thread? = null
+    private val activeGeneration = AtomicLong(0L)
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -332,7 +384,8 @@ class BotService : Service() {
 
     private fun startBotThread() {
         if (isRunning) return
-        isRunning = true
+        val myGen = activeGeneration.incrementAndGet()
+        notifyState(true)
         acquireLocks()
 
         workerThread = Thread {
@@ -355,10 +408,12 @@ class BotService : Service() {
                     }
 
                     override fun onStopped() {
-                        isRunning = false
-                        releaseLocks()
-                        appendLog("\u001B[93m[*] Engine stopped.\u001B[0m")
-                        stopSelf()
+                        if (activeGeneration.get() == myGen) {
+                            notifyState(false)
+                            releaseLocks()
+                            appendLog("\u001B[93m[*] Engine stopped.\u001B[0m")
+                            stopSelf()
+                        }
                     }
                 }
 
@@ -370,10 +425,12 @@ class BotService : Service() {
                     mod.callAttr("start_bot", dataDir.absolutePath, entryScript, cb)
                 }
             } catch (e: Exception) {
-                isRunning = false
-                releaseLocks()
-                appendLog("\u001B[91m[!] Fatal error: ${e.message}\u001B[0m")
-                stopSelf()
+                if (activeGeneration.get() == myGen) {
+                    notifyState(false)
+                    releaseLocks()
+                    appendLog("\u001B[91m[!] Fatal error: ${e.message}\u001B[0m")
+                    stopSelf()
+                }
             }
         }.apply {
             name = "RaufGloryProThread"
@@ -383,20 +440,23 @@ class BotService : Service() {
     }
 
     private fun stopBot() {
-        try {
-            runnerModule?.callAttr("request_stop")
-        } catch (_: Exception) {
-        }
-        isRunning = false
+        activeGeneration.incrementAndGet()
+        notifyState(false)
         releaseLocks()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
         appendLog("\u001B[93m[!] Stop requested.\u001B[0m")
+        jniExecutor.execute {
+            try {
+                runnerModule?.callAttr("request_stop")
+            } catch (_: Exception) {
+            }
+        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        isRunning = false
+        notifyState(false)
         releaseLocks()
     }
 }

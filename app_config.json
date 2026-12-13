@@ -1,7 +1,7 @@
 {
-  "update_version_code": 5,
-  "update_version_name": "4.0",
+  "update_version_code": 6,
+  "update_version_name": "4.1",
   "update_apk_url": "https://github.com/raufzen/rauf-glory-v2/releases/latest/download/Rauf_Glory_V2.apk",
   "force_update": false,
-  "update_changelog": "• Rebranded to RAUF GLORY PRO (clean pro branding)\n• AES-256 Encrypted Engine running 100% in RAM (zero plain .py files on disk)\n• Python Modules & 100% RAM Runtime status dashboard\n• ProGuard/R8 APK obfuscation + seamless OTA updates"
+  "update_changelog": "• Zero-Hang UI Overhaul: debounced background ANSI log rendering + line cache\n• Offloaded Chaquopy JNI calls (Send/1-4/Stop) off UI thread (zero GIL freeze)\n• Fixed _mini_typing / progress log floods & clean Stop/Restart socket release\n• Added 1-tap Copy Logs button + WebView timer auto-pause + lighter header logo"
 }

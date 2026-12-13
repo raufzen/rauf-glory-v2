@@ -52,7 +52,7 @@ object UpdateChecker {
 
                 if (remoteCode > currentCode && apkUrl.startsWith("http")) {
                     activity.runOnUiThread {
-                        if (activity.isFinishing) return@runOnUiThread
+                        if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                         val builder = AlertDialog.Builder(activity)
                             .setTitle(if (force) "Update Required (v$remoteName)" else "Update Available (v$remoteName)")
                             .setMessage(changelog)
@@ -112,8 +112,9 @@ object UpdateChecker {
                 val total = conn.contentLength
                 conn.inputStream.use { input ->
                     FileOutputStream(outFile).use { output ->
-                        val buf = ByteArray(8192)
+                        val buf = ByteArray(32768)
                         var downloaded = 0L
+                        var lastPct = -1
                         while (true) {
                             val read = input.read(buf)
                             if (read == -1) break
@@ -121,7 +122,14 @@ object UpdateChecker {
                             downloaded += read
                             if (total > 0) {
                                 val pct = ((downloaded * 100) / total).toInt()
-                                activity.runOnUiThread { progress.progress = pct }
+                                if (pct != lastPct) {
+                                    lastPct = pct
+                                    activity.runOnUiThread {
+                                        if (!activity.isFinishing && !activity.isDestroyed) {
+                                            progress.progress = pct
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -129,7 +137,8 @@ object UpdateChecker {
                 conn.disconnect()
 
                 activity.runOnUiThread {
-                    progress.dismiss()
+                    if (progress.isShowing) progress.dismiss()
+                    if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                     val uri = FileProvider.getUriForFile(
                         activity,
                         "${activity.packageName}.fileprovider",

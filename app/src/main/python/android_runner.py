@@ -1,3 +1,4 @@
+import asyncio
 import builtins
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
@@ -23,6 +24,10 @@ from Crypto.Util.Padding import unpad
 
 _input_queue = queue.Queue()
 _stop_requested = False
+_loop_lock = threading.Lock()
+_active_loop = None
+_active_main_task = None
+_active_sites = []
 
 # Already pre-bundled in Chaquopy APK (skip PyPI fetch completely)
 _BUNDLED_PKGS = {
@@ -35,26 +40,52 @@ _BUNDLED_PKGS = {
 
 
 class _CallbackStream:
+    """Thread-safe stdout/stderr stream that batches partial writes (e.g. typing animations / \\r bars)."""
+
     def __init__(self, callback):
         self.callback = callback
         self._buf = ""
+        self._lock = threading.Lock()
 
     def write(self, data):
         if not data:
             return 0
         text = str(data).replace("\r\n", "\n")
-        if "\r" in text:
-            text = text.split("\r")[-1]
-        self._buf += text
-        while "\n" in self._buf:
-            line, self._buf = self._buf.split("\n", 1)
+        to_emit = []
+        with self._lock:
+            if "\n" in text:
+                combined = self._buf + text
+                parts = combined.split("\n")
+                for line in parts[:-1]:
+                    if "\r" in line:
+                        line = line.split("\r")[-1]
+                    to_emit.append(line)
+                self._buf = parts[-1]
+            elif "\r" in text:
+                self._buf = text.split("\r")[-1]
+            else:
+                self._buf += text
+
+            if len(self._buf) > 4096:
+                to_emit.append(self._buf)
+                self._buf = ""
+
+        for line in to_emit:
             self.callback.onLog(line)
         return len(data)
 
     def flush(self):
-        if self._buf:
-            self.callback.onLog(self._buf)
-            self._buf = ""
+        # Keep incomplete lines (like typing effects or \r progress bars) buffered until \n or flush_force()
+        return
+
+    def flush_force(self):
+        line = None
+        with self._lock:
+            if self._buf:
+                line = self._buf.split("\r")[-1] if "\r" in self._buf else self._buf
+                self._buf = ""
+        if line:
+            self.callback.onLog(line)
 
     def isatty(self):
         return True
@@ -98,6 +129,14 @@ def request_stop():
     global _stop_requested
     _stop_requested = True
     _input_queue.put("")
+    with _loop_lock:
+        loop = _active_loop
+        task = _active_main_task
+    if loop is not None and task is not None and not loop.is_closed():
+        try:
+            loop.call_soon_threadsafe(task.cancel)
+        except Exception:
+            pass
 
 
 def get_runtime_modules() -> str:
@@ -156,7 +195,7 @@ def _download_wheel(pkg_spec: str, site_dir: str, lock: threading.Lock, visited:
         return []
 
     url = f"https://pypi.org/pypi/{name}/json"
-    req = urllib.request.Request(url, headers={"User-Agent": "RaufGloryPro/4.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "RaufGloryPro/4.1"})
     with urllib.request.urlopen(req, timeout=12) as resp:
         meta = json.loads(resp.read().decode("utf-8"))
 
@@ -170,7 +209,7 @@ def _download_wheel(pkg_spec: str, site_dir: str, lock: threading.Lock, visited:
         log_fn(f"\033[93m[!] {name}: no pure-Python wheel (skipped)\033[0m")
         return []
 
-    wreq = urllib.request.Request(wheel_url, headers={"User-Agent": "RaufGloryPro/4.0"})
+    wreq = urllib.request.Request(wheel_url, headers={"User-Agent": "RaufGloryPro/4.1"})
     with urllib.request.urlopen(wreq, timeout=25) as wresp:
         whl_bytes = wresp.read()
 
@@ -221,15 +260,81 @@ def install_packages(specs_text: str, data_dir: str, callback):
             pending = next_batch
 
 
+_orig_os_system = os.system
+
+
+def _android_safe_system(cmd: str) -> int:
+    c = str(cmd or "").strip().lower()
+    if c in ("clear", "cls"):
+        return 0
+    return _orig_os_system(cmd)
+
+
+def _install_asyncio_hook():
+    if not getattr(asyncio, "_rauf_hooked", False):
+        orig_run = asyncio.run
+
+        def _rauf_asyncio_run(coro, *args, **kwargs):
+            async def _runner_wrapper():
+                global _active_loop, _active_main_task
+                loop = asyncio.get_running_loop()
+                task = asyncio.current_task()
+                with _loop_lock:
+                    _active_loop = loop
+                    _active_main_task = task
+                try:
+                    return await coro
+                finally:
+                    for site in list(_active_sites):
+                        try:
+                            await site.stop()
+                        except Exception:
+                            pass
+                    _active_sites.clear()
+                    with _loop_lock:
+                        if _active_loop is loop:
+                            _active_loop = None
+                            _active_main_task = None
+
+            return orig_run(_runner_wrapper(), *args, **kwargs)
+
+        asyncio.run = _rauf_asyncio_run
+        asyncio._rauf_hooked = True
+
+    try:
+        import aiohttp.web as _aw
+        if not getattr(_aw.TCPSite, "_rauf_tracked", False):
+            orig_start = _aw.TCPSite.start
+
+            async def _tracked_site_start(self, *a, **kw):
+                _active_sites.append(self)
+                return await orig_start(self, *a, **kw)
+
+            _aw.TCPSite.start = _tracked_site_start
+            _aw.TCPSite._rauf_tracked = True
+    except Exception:
+        pass
+
+
 def _setup_runtime_env(data_dir: str, callback):
     global _stop_requested
     _stop_requested = False
+    _install_asyncio_hook()
+
+    # Drain stale inputs from any previous session
+    while not _input_queue.empty():
+        try:
+            _input_queue.get_nowait()
+        except queue.Empty:
+            break
 
     stream = _CallbackStream(callback)
     sys.stdout = stream
     sys.stderr = stream
+    os.system = _android_safe_system
 
     def custom_input(prompt=""):
+        stream.flush_force()
         if prompt:
             callback.onLog(str(prompt))
         val = _input_queue.get()
@@ -300,7 +405,7 @@ def start_ram_bot(rgx_bytes, seed_bytes, data_dir: str, callback):
     finally:
         if finder is not None and finder in sys.meta_path:
             sys.meta_path.remove(finder)
-        stream.flush()
+        stream.flush_force()
         callback.onStopped()
 
 
@@ -315,5 +420,5 @@ def start_bot(data_dir: str, entry_script: str, callback):
     except Exception:
         callback.onLog("\033[91m[!] Error:\n" + traceback.format_exc() + "\033[0m")
     finally:
-        stream.flush()
+        stream.flush_force()
         callback.onStopped()

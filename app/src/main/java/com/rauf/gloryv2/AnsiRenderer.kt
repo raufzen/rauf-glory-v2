@@ -4,6 +4,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.text.Spannable
 import android.text.SpannableStringBuilder
+import android.text.SpannedString
 import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
@@ -11,6 +12,13 @@ import android.text.style.StyleSpan
 object AnsiRenderer {
 
     private val ANSI_PATTERN = Regex("\u001B\\[([0-9;]*)m")
+    private const val MAX_CACHE_LINES = 350
+
+    private val lineCache = object : LinkedHashMap<String, SpannedString>(400, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, SpannedString>?): Boolean {
+            return size > MAX_CACHE_LINES
+        }
+    }
 
     private val STD_COLORS = intArrayOf(
         Color.rgb(30, 41, 59),     // 30 black
@@ -52,8 +60,39 @@ object AnsiRenderer {
         return Color.rgb(226, 232, 240)
     }
 
+    fun stripAnsi(input: String): String {
+        return if (!input.contains('\u001B')) input else ANSI_PATTERN.replace(input, "")
+    }
+
+    fun renderLines(lines: List<String>): CharSequence {
+        if (lines.isEmpty()) return ""
+        val out = SpannableStringBuilder()
+        val lastIdx = lines.size - 1
+        for (i in 0 until lines.size) {
+            out.append(renderLineCached(lines[i]))
+            if (i < lastIdx) out.append('\n')
+        }
+        return out
+    }
+
+    private fun renderLineCached(line: String): CharSequence {
+        if (line.isEmpty() || !line.contains('\u001B')) return line
+        synchronized(lineCache) {
+            lineCache[line]?.let { return it }
+        }
+        val rendered = SpannedString.valueOf(render(line))
+        synchronized(lineCache) {
+            lineCache[line] = rendered
+        }
+        return rendered
+    }
+
     fun render(input: String): SpannableStringBuilder {
         val out = SpannableStringBuilder()
+        if (!input.contains('\u001B')) {
+            out.append(input)
+            return out
+        }
         var fg: Int? = null
         var bg: Int? = null
         var bold = false
