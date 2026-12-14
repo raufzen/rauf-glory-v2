@@ -1,6 +1,6 @@
 {
-  "update_version_code": 14,
-  "update_version_name": "5.7",
+  "update_version_code": 15,
+  "update_version_name": "5.8",
   "update_apk_url": "https://github.com/raufzen/rauf-glory-v2/releases/latest/download/Rauf_Glory_V2.apk",
   "force_update": false,
   "update_changelog": "• Added Dual Engine Support in Settings: V1 (BR Rank Pro, Default) & V2 (Guild Web Dashboard)\n• Full RAUF white-labeling & AES-256 RAM encryption for V2 engine\n• Upgraded UI to vibrant Aurora Liquid Glass theme (Dark & Light)\n• Added custom modern Liquid Glass Update & Download Dialog"
