@@ -28,7 +28,7 @@ object ThemeManager {
     }
 
     fun applySystemBars(activity: Activity, dark: Boolean) {
-        val bg = if (dark) Color.BLACK else Color.parseColor("#ECEFF4")
+        val bg = if (dark) Color.parseColor("#050816") else Color.parseColor("#EEF4FF")
         activity.window.statusBarColor = bg
         activity.window.navigationBarColor = bg
         val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
@@ -49,25 +49,25 @@ object ThemeManager {
         if (dark) R.drawable.bg_ios_input_dark else R.drawable.bg_ios_input_light
 
     fun primaryText(dark: Boolean): Int =
-        if (dark) Color.WHITE else Color.parseColor("#09090B")
+        if (dark) Color.WHITE else Color.parseColor("#0F172A")
 
     fun secondaryText(dark: Boolean): Int =
-        if (dark) Color.parseColor("#A1A1AA") else Color.parseColor("#52525B")
+        if (dark) Color.parseColor("#94A3B8") else Color.parseColor("#475569")
 
     fun subtleText(dark: Boolean): Int =
-        if (dark) Color.parseColor("#D4D4D8") else Color.parseColor("#3F3F46")
+        if (dark) Color.parseColor("#CBD5E1") else Color.parseColor("#334155")
 
     fun accentPrimaryBg(dark: Boolean): Int =
-        if (dark) Color.WHITE else Color.parseColor("#09090B")
+        if (dark) Color.parseColor("#0EA5E9") else Color.parseColor("#0284C7")
 
     fun accentPrimaryFg(dark: Boolean): Int =
-        if (dark) Color.BLACK else Color.WHITE
+        Color.WHITE
 
     fun pillBtnBg(dark: Boolean): Int =
-        if (dark) Color.parseColor("#1F1F24") else Color.parseColor("#E4E4E7")
+        if (dark) Color.parseColor("#1E293B") else Color.parseColor("#E0F2FE")
 
     fun pillBtnFg(dark: Boolean): Int =
-        if (dark) Color.WHITE else Color.parseColor("#09090B")
+        if (dark) Color.parseColor("#E0F2FE") else Color.parseColor("#0F172A")
 
     fun styleSecondaryButton(btn: Button, dark: Boolean) {
         btn.backgroundTintList = ColorStateList.valueOf(pillBtnBg(dark))

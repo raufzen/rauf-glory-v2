@@ -50,6 +50,9 @@ class BotService : Service() {
         const val PREFS_NAME = "rauf_glory_prefs"
         const val KEY_ENTRY_SCRIPT = "entry_script"
         const val BUILTIN_RAM_ENTRY = "__builtin__"
+        const val KEY_ENGINE_VERSION = "engine_version"
+        const val ENGINE_V1 = "v1"
+        const val ENGINE_V2 = "v2"
         private const val CHANNEL_ID = "rauf_glory_bot"
         private const val NOTIF_ID = 1001
         private const val MAX_LOG_LINES = 250
@@ -196,6 +199,17 @@ class BotService : Service() {
                 } catch (_: Exception) {
                 }
             }
+        }
+
+        fun getEngineVersion(context: Context): String {
+            return context.getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .getString(KEY_ENGINE_VERSION, ENGINE_V1) ?: ENGINE_V1
+        }
+
+        fun setEngineVersion(context: Context, ver: String) {
+            val clean = if (ver == ENGINE_V2) ENGINE_V2 else ENGINE_V1
+            context.getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .edit().putString(KEY_ENGINE_VERSION, clean).apply()
         }
 
         fun getEntryScript(context: Context): String {
@@ -368,7 +382,11 @@ class BotService : Service() {
         }
     }
 
-    private fun extractRuntimeAssets(dataDir: File, forceOverwrite: Boolean = false) {
+    private fun extractRuntimeAssets(
+        dataDir: File,
+        assetZipName: String = "bot_assets.zip",
+        forceOverwrite: Boolean = false
+    ) {
         if (!dataDir.exists()) dataDir.mkdirs()
 
         val cleanMarker = File(dataDir, ".v40_ram_clean")
@@ -380,7 +398,7 @@ class BotService : Service() {
             cleanMarker.writeText("ok")
         }
 
-        val assetsMarker = File(dataDir, ".v40_assets")
+        val assetsMarker = File(dataDir, ".v52_assets_$assetZipName")
         if (assetsMarker.exists() && !forceOverwrite) return
 
         val preserveFiles = setOf(
@@ -390,7 +408,7 @@ class BotService : Service() {
             "glory.json",
             "token_cache.json"
         )
-        assets.open("bot_assets.zip").use { rawIn ->
+        assets.open(assetZipName).use { rawIn ->
             ZipInputStream(BufferedInputStream(rawIn, 65536)).use { zis ->
                 val buf = ByteArray(32768)
                 while (true) {
@@ -470,9 +488,15 @@ class BotService : Service() {
 
         val t = Thread {
             try {
-                val dataDir = File(filesDir, "bot_data")
-                appendLog("\u001B[38;5;45m[*] Preparing Rauf Glory Pro...\u001B[0m")
-                extractRuntimeAssets(dataDir)
+                val engineVer = getEngineVersion(applicationContext)
+                val isV2 = (engineVer == ENGINE_V2)
+                val dataDir = if (isV2) File(filesDir, "bot_data/tom_v2") else File(filesDir, "bot_data")
+                val assetsZip = if (isV2) "tom_assets.zip" else "bot_assets.zip"
+                val rgxName = if (isV2) "tom_core.rgx" else "bot_core.rgx"
+                val label = if (isV2) "V2 (Guild Web)" else "V1 (BR Rank Pro)"
+
+                appendLog("\u001B[38;5;45m[*] Preparing Rauf Glory Pro [$label]...\u001B[0m")
+                extractRuntimeAssets(dataDir, assetsZip)
 
                 if (!Python.isStarted()) {
                     Python.start(AndroidPlatform(applicationContext))
@@ -498,7 +522,7 @@ class BotService : Service() {
                 }
 
                 if (entryScript == BUILTIN_RAM_ENTRY) {
-                    val rgxBytes = assets.open("bot_core.rgx").use { it.readBytes() }
+                    val rgxBytes = assets.open(rgxName).use { it.readBytes() }
                     val seedBytes = deriveSeedBytes()
                     mod.callAttr("start_ram_bot", rgxBytes, seedBytes, dataDir.absolutePath, cb)
                 } else {

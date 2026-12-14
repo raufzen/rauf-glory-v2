@@ -18,11 +18,11 @@
         <com.google.android.material.card.MaterialCardView
             android:layout_width="112dp"
             android:layout_height="112dp"
-            app:cardBackgroundColor="#000000"
+            app:cardBackgroundColor="#0F172A"
             app:cardCornerRadius="28dp"
             app:cardElevation="0dp"
-            app:strokeColor="#40FFFFFF"
-            app:strokeWidth="1dp">
+            app:strokeColor="#8038BDF8"
+            app:strokeWidth="1.5dp">
 
             <ImageView
                 android:id="@+id/ivLogo"
@@ -50,7 +50,7 @@
             android:layout_marginTop="6dp"
             android:letterSpacing="0.08"
             android:text="OB55 · @Rauf02"
-            android:textColor="#A1A1AA"
+            android:textColor="#38BDF8"
             android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -62,7 +62,7 @@
         android:layout_alignParentBottom="true"
         android:layout_centerHorizontal="true"
         android:layout_marginBottom="30dp"
-        android:text="Rauf Glory Pro v5.0"
-        android:textColor="#71717A"
+        android:text="Rauf Glory Pro v5.2 · Liquid Glass"
+        android:textColor="#94A3B8"
         android:textSize="11sp" />
 </RelativeLayout>

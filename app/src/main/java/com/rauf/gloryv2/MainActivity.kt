@@ -248,7 +248,7 @@ class MainActivity : AppCompatActivity() {
         val cardIds = listOf(
             R.id.cardStatGlory, R.id.cardStatActive, R.id.cardStatBots, R.id.cardStatExp,
             R.id.cardHomeControls, R.id.cardHomeLogs, R.id.layoutTerminal, R.id.layoutDashboard,
-            R.id.cardTheme, R.id.cardStorage, R.id.cardModules, R.id.cardBackground,
+            R.id.cardEngineVersion, R.id.cardTheme, R.id.cardStorage, R.id.cardModules, R.id.cardBackground,
             R.id.cardScripts, R.id.cardUpdates, R.id.cardDeveloper
         )
         for (id in cardIds) {
@@ -294,12 +294,13 @@ class MainActivity : AppCompatActivity() {
         ThemeManager.styleDangerButton(findViewById(R.id.btnClearLogs), dark)
 
         tvThemeStatus.text = if (dark) {
-            "Active Theme: Black & White (Dark)"
+            "Active Theme: Aurora Liquid Glass (Dark)"
         } else {
-            "Active Theme: White & Black (Light)"
+            "Active Theme: Frosted Sky Glass (Light)"
         }
-        btnToggleTheme.text = if (dark) "Switch to White Theme" else "Switch to Black Theme"
+        btnToggleTheme.text = if (dark) "Switch to Light Glass" else "Switch to Dark Aurora Glass"
 
+        refreshEngineVersionUi()
         updateTermModeButtonUi()
         updateStatusUi(BotService.isRunning, force = true)
         styleBottomTabs()
@@ -576,6 +577,10 @@ class MainActivity : AppCompatActivity() {
             applyTheme()
         }
 
+        findViewById<Button>(R.id.btnEngineV1).setOnClickListener { switchEngineVersion(BotService.ENGINE_V1) }
+        findViewById<Button>(R.id.btnEngineV2).setOnClickListener { switchEngineVersion(BotService.ENGINE_V2) }
+        refreshEngineVersionUi()
+
         findViewById<Button>(R.id.btnGrantStorage).setOnClickListener { requestStoragePermission() }
         findViewById<Button>(R.id.btnBrowseFiles).setOnClickListener { openFileExplorer() }
         findViewById<Button>(R.id.btnBackupAccounts).setOnClickListener { backupAccountsToSdcard() }
@@ -619,6 +624,44 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnTgChannel).setOnClickListener { openUrl("https://t.me/Next_DYS") }
         findViewById<Button>(R.id.btnTgGroup).setOnClickListener { openUrl("https://t.me/raufxlucifer") }
         findViewById<Button>(R.id.btnTgAi).setOnClickListener { openUrl("https://t.me/buildwithrauf") }
+    }
+
+    private fun switchEngineVersion(target: String) {
+        val current = BotService.getEngineVersion(this)
+        if (current == target) {
+            Toast.makeText(this, "Already using ${target.uppercase()} Engine", Toast.LENGTH_SHORT).show()
+            return
+        }
+        BotService.setEngineVersion(this, target)
+        refreshEngineVersionUi()
+        webLoadedOnce = false
+        val label = if (target == BotService.ENGINE_V2) "V2 (Guild Web)" else "V1 (BR Rank Pro)"
+        if (BotService.isRunning) {
+            Toast.makeText(this, "Switching to $label & restarting engine...", Toast.LENGTH_SHORT).show()
+            BotService.restartWithScript(this, BotService.BUILTIN_RAM_ENTRY)
+        } else {
+            Toast.makeText(this, "Engine set to $label", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun refreshEngineVersionUi() {
+        val dark = ThemeManager.isDark(this)
+        val isV2 = BotService.getEngineVersion(this) == BotService.ENGINE_V2
+        val tv = findViewById<TextView>(R.id.tvEngineStatus)
+        val btnV1 = findViewById<Button>(R.id.btnEngineV1)
+        val btnV2 = findViewById<Button>(R.id.btnEngineV2)
+        tv.text = if (isV2) {
+            "Active Engine: V2 · Guild Web Dashboard (Up to 15,000 Glory)"
+        } else {
+            "Active Engine: V1 · BR Rank Pro (Up to 10,000 Glory)"
+        }
+        if (isV2) {
+            ThemeManager.styleSecondaryButton(btnV1, dark)
+            ThemeManager.stylePrimaryButton(btnV2, dark)
+        } else {
+            ThemeManager.stylePrimaryButton(btnV1, dark)
+            ThemeManager.styleSecondaryButton(btnV2, dark)
+        }
     }
 
     private fun backupAccountsToSdcard() {
@@ -1178,7 +1221,7 @@ class MainActivity : AppCompatActivity() {
         val dark = ThemeManager.isDark(this)
         if (running) {
             tvStatus.text = "ACTIVE • 127.0.0.1:20000"
-            tvStatus.setTextColor(ThemeManager.primaryText(dark))
+            tvStatus.setTextColor(Color.parseColor(if (dark) "#34D399" else "#059669"))
             btnToggleBot.text = "Stop"
             ThemeManager.styleDangerButton(btnToggleBot, dark)
             btnHomeEngine.text = "Stop Engine"

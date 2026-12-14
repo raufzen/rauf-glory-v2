@@ -1,7 +1,7 @@
 {
-  "update_version_code": 8,
-  "update_version_name": "5.1",
+  "update_version_code": 9,
+  "update_version_name": "5.2",
   "update_apk_url": "https://github.com/raufzen/rauf-glory-v2/releases/latest/download/Rauf_Glory_V2.apk",
   "force_update": false,
-  "update_changelog": "• Fixed IND Play Store & MajorLogin version mismatch (1.134.21)\n• Increased BR Ranked matchmaking timeout to 120s with 20s ready/search refresh\n• Added confirmed-roster squad barrier & post-match cascade restart fix\n• Fixed multi-squad/odd-count groups (1/4 online stall) with per-squad sizing\n• Improved coalesced TCP 0300 match-found framing"
+  "update_changelog": "• Added Dual Engine Support in Settings: V1 (BR Rank Pro, Default) & V2 (Guild Web Dashboard)\n• Full RAUF white-labeling & AES-256 RAM encryption for V2 engine\n• Upgraded UI to vibrant Aurora Liquid Glass theme (Dark & Light)\n• Added custom modern Liquid Glass Update & Download Dialog"
 }
