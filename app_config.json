@@ -1,7 +1,7 @@
 {
-  "update_version_code": 7,
-  "update_version_name": "5.0",
+  "update_version_code": 8,
+  "update_version_name": "5.1",
   "update_apk_url": "https://github.com/raufzen/rauf-glory-v2/releases/latest/download/Rauf_Glory_V2.apk",
   "force_update": false,
-  "update_changelog": "• Monochrome White & Black iOS-style frosted UI + Dark/Light switch\n• All Files Access (/sdcard) + built-in Storage & Workspace File Manager\n• Full Termux-style Terminal (cd, ls, pip, pkg, git clone, curl, wget, unzip)\n• Auto-import & run: paste python /sdcard/... commands directly\n• Live RAM telemetry, terminal scroll pause, & 1-tap accounts backup"
+  "update_changelog": "• Fixed IND Play Store & MajorLogin version mismatch (1.134.21)\n• Increased BR Ranked matchmaking timeout to 120s with 20s ready/search refresh\n• Added confirmed-roster squad barrier & post-match cascade restart fix\n• Fixed multi-squad/odd-count groups (1/4 online stall) with per-squad sizing\n• Improved coalesced TCP 0300 match-found framing"
 }
