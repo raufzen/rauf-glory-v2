@@ -635,6 +635,7 @@ class MainActivity : AppCompatActivity() {
         BotService.setEngineVersion(this, target)
         refreshEngineVersionUi()
         webLoadedOnce = false
+        webDashboard.clearCache(true)
         val label = if (target == BotService.ENGINE_V2) "V2 (Guild Web)" else "V1 (BR Rank Pro)"
         if (BotService.isRunning) {
             Toast.makeText(this, "Switching to $label & restarting engine...", Toast.LENGTH_SHORT).show()
@@ -1185,6 +1186,9 @@ class MainActivity : AppCompatActivity() {
             btn.setTextColor(
                 if (active) ThemeManager.accentPrimaryFg(dark) else ThemeManager.secondaryText(dark)
             )
+            btn.elevation = 0f
+            btn.jumpDrawablesToCurrentState()
+            btn.invalidate()
         }
     }
 

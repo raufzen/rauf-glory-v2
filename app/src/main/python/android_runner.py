@@ -1103,7 +1103,7 @@ def start_ram_bot(rgx_bytes, seed_bytes, data_dir: str, callback):
             "__package__": None,
         }
         exec(compile(modules["app"], fake_app, "exec"), ns)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, asyncio.CancelledError):
         callback.onLog("\033[93m[!] Bot stopped.\033[0m")
     except Exception:
         callback.onLog("\033[91m[!] Error:\n" + traceback.format_exc() + "\033[0m")
@@ -1130,7 +1130,7 @@ def start_bot(data_dir: str, entry_script: str, args_json: str, callback):
         sys.argv = [script_path] + [str(a) for a in extra_args]
         callback.onLog(f"\033[38;5;45m[*] Launching {entry_script}...\033[0m")
         runpy.run_path(script_path, run_name="__main__")
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, asyncio.CancelledError):
         callback.onLog("\033[93m[!] Bot stopped.\033[0m")
     except Exception:
         callback.onLog("\033[91m[!] Error:\n" + traceback.format_exc() + "\033[0m")
