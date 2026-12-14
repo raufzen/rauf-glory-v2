@@ -34,6 +34,7 @@ _active_main_task = None
 _active_sites = []
 _shell_cwd = None
 _shell_lock = threading.Lock()
+_engine_exec_lock = threading.Lock()
 
 # Already pre-bundled in Chaquopy APK (skip PyPI fetch completely)
 _BUNDLED_PKGS = {
@@ -1079,61 +1080,63 @@ def _decrypt_rgx(rgx_bytes: bytes, seed_bytes: bytes) -> dict:
 
 
 def start_ram_bot(rgx_bytes, seed_bytes, data_dir: str, callback):
-    stream = _setup_runtime_env(data_dir, callback)
-    finder = None
-    try:
-        callback.onLog("\033[38;5;45m[*] Decrypting Rauf Glory Pro (100% RAM)...\033[0m")
-        modules = _decrypt_rgx(rgx_bytes, seed_bytes)
-        if "app" not in modules:
-            raise RuntimeError("Encrypted bundle missing entry module")
+    with _engine_exec_lock:
+        stream = _setup_runtime_env(data_dir, callback)
+        finder = None
+        try:
+            callback.onLog("\033[38;5;45m[*] Decrypting Rauf Glory Pro (100% RAM)...\033[0m")
+            modules = _decrypt_rgx(rgx_bytes, seed_bytes)
+            if "app" not in modules:
+                raise RuntimeError("Encrypted bundle missing entry module")
 
-        sys.meta_path[:] = [f for f in sys.meta_path if not isinstance(f, _RaufRamFinder)]
-        for name in list(modules.keys()):
-            sys.modules.pop(name, None)
+            sys.meta_path[:] = [f for f in sys.meta_path if not isinstance(f, _RaufRamFinder)]
+            for name in list(modules.keys()):
+                sys.modules.pop(name, None)
 
-        finder = _RaufRamFinder(modules, data_dir)
-        sys.meta_path.insert(0, finder)
+            finder = _RaufRamFinder(modules, data_dir)
+            sys.meta_path.insert(0, finder)
 
-        callback.onLog("\033[92m[✓] 100% RAM Engine Ready (AES-256 Protected)\033[0m")
-        fake_app = os.path.join(data_dir, "app.py")
-        sys.argv = [fake_app]
-        ns = {
-            "__name__": "__main__",
-            "__file__": fake_app,
-            "__package__": None,
-        }
-        exec(compile(modules["app"], fake_app, "exec"), ns)
-    except (KeyboardInterrupt, asyncio.CancelledError):
-        callback.onLog("\033[93m[!] Bot stopped.\033[0m")
-    except Exception:
-        callback.onLog("\033[91m[!] Error:\n" + traceback.format_exc() + "\033[0m")
-    finally:
-        if finder is not None and finder in sys.meta_path:
-            sys.meta_path.remove(finder)
-        stream.flush_force()
-        callback.onStopped()
+            callback.onLog("\033[92m[✓] 100% RAM Engine Ready (AES-256 Protected)\033[0m")
+            fake_app = os.path.join(data_dir, "app.py")
+            sys.argv = [fake_app]
+            ns = {
+                "__name__": "__main__",
+                "__file__": fake_app,
+                "__package__": None,
+            }
+            exec(compile(modules["app"], fake_app, "exec"), ns)
+        except (KeyboardInterrupt, asyncio.CancelledError):
+            callback.onLog("\033[93m[!] Bot stopped.\033[0m")
+        except Exception:
+            callback.onLog("\033[91m[!] Error:\n" + traceback.format_exc() + "\033[0m")
+        finally:
+            if finder is not None and finder in sys.meta_path:
+                sys.meta_path.remove(finder)
+            stream.flush_force()
+            callback.onStopped()
 
 
 def start_bot(data_dir: str, entry_script: str, args_json: str, callback):
-    stream = _setup_runtime_env(data_dir, callback)
-    try:
-        script_path = os.path.join(data_dir, entry_script)
-        script_dir = os.path.dirname(script_path)
-        if script_dir and script_dir not in sys.path:
-            sys.path.insert(0, script_dir)
-        os.chdir(script_dir or data_dir)
-        extra_args = []
+    with _engine_exec_lock:
+        stream = _setup_runtime_env(data_dir, callback)
         try:
-            extra_args = json.loads(args_json or "[]")
-        except Exception:
+            script_path = os.path.join(data_dir, entry_script)
+            script_dir = os.path.dirname(script_path)
+            if script_dir and script_dir not in sys.path:
+                sys.path.insert(0, script_dir)
+            os.chdir(script_dir or data_dir)
             extra_args = []
-        sys.argv = [script_path] + [str(a) for a in extra_args]
-        callback.onLog(f"\033[38;5;45m[*] Launching {entry_script}...\033[0m")
-        runpy.run_path(script_path, run_name="__main__")
-    except (KeyboardInterrupt, asyncio.CancelledError):
-        callback.onLog("\033[93m[!] Bot stopped.\033[0m")
-    except Exception:
-        callback.onLog("\033[91m[!] Error:\n" + traceback.format_exc() + "\033[0m")
-    finally:
-        stream.flush_force()
-        callback.onStopped()
+            try:
+                extra_args = json.loads(args_json or "[]")
+            except Exception:
+                extra_args = []
+            sys.argv = [script_path] + [str(a) for a in extra_args]
+            callback.onLog(f"\033[38;5;45m[*] Launching {entry_script}...\033[0m")
+            runpy.run_path(script_path, run_name="__main__")
+        except (KeyboardInterrupt, asyncio.CancelledError):
+            callback.onLog("\033[93m[!] Bot stopped.\033[0m")
+        except Exception:
+            callback.onLog("\033[91m[!] Error:\n" + traceback.format_exc() + "\033[0m")
+        finally:
+            stream.flush_force()
+            callback.onStopped()

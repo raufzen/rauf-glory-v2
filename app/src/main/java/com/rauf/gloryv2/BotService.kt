@@ -232,13 +232,11 @@ class BotService : Service() {
             setEntryScript(appCtx, relScript)
             pendingScriptArgsJson = argsJson
             userStoppedExplicitly = false
-            try {
-                runnerModule?.callAttr("request_stop")
-            } catch (_: Exception) {
-            }
-            try {
-                activeWorkerRef?.join(900)
-            } catch (_: Exception) {
+            jniExecutor.execute {
+                try {
+                    runnerModule?.callAttr("request_stop")
+                } catch (_: Exception) {
+                }
             }
             val intent = Intent(appCtx, BotService::class.java).setAction(ACTION_RESTART)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -483,11 +481,22 @@ class BotService : Service() {
         notifyState(true)
         acquireLocks()
 
+        val prevWorker = activeWorkerRef
         val argsToUse = pendingScriptArgsJson
         pendingScriptArgsJson = "[]"
 
         val t = Thread {
             try {
+                if (prevWorker != null && prevWorker.isAlive) {
+                    try {
+                        runnerModule?.callAttr("request_stop")
+                    } catch (_: Exception) {
+                    }
+                    try {
+                        prevWorker.join(3500)
+                    } catch (_: Exception) {
+                    }
+                }
                 val engineVer = getEngineVersion(applicationContext)
                 val isV2 = (engineVer == ENGINE_V2)
                 val dataDir = if (isV2) File(filesDir, "bot_data/tom_v2") else File(filesDir, "bot_data")
