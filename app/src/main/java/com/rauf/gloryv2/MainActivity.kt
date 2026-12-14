@@ -14,6 +14,8 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Debug
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -49,6 +51,13 @@ import java.util.zip.ZipInputStream
 
 class MainActivity : AppCompatActivity() {
 
+    private enum class TermMode(val label: String) {
+        AUTO("Auto Cmd"),
+        SHELL("Shell Cmd"),
+        BOT("Bot Input")
+    }
+
+    private lateinit var rootLayout: LinearLayout
     private lateinit var ivHeaderLogo: ImageView
     private lateinit var tvStatus: TextView
     private lateinit var btnToggleBot: Button
@@ -71,15 +80,21 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvStatUptime: TextView
     private lateinit var tvStatExp: TextView
     private lateinit var tvStatExpRate: TextView
+    private lateinit var tvRamTelemetry: TextView
     private lateinit var tvHomeLogs: TextView
     private lateinit var etHomeInput: EditText
 
     private lateinit var scrollLogs: ScrollView
     private lateinit var tvLogs: TextView
     private lateinit var etInput: EditText
+    private lateinit var btnTermMode: Button
+    private lateinit var btnToggleScroll: Button
     private lateinit var webDashboard: WebView
     private lateinit var tvActiveScript: TextView
     private lateinit var tvBatteryStatus: TextView
+    private lateinit var tvStorageStatus: TextView
+    private lateinit var tvThemeStatus: TextView
+    private lateinit var btnToggleTheme: Button
     private lateinit var etPipPkg: EditText
 
     private val handler = Handler(Looper.getMainLooper())
@@ -98,6 +113,16 @@ class MainActivity : AppCompatActivity() {
     private var webLoadedOnce = false
     private var webRetryCount = 0
     private var modulesRefreshed = false
+    private var termMode = TermMode.AUTO
+    private var followScroll = true
+
+    private val shellCommandsSet = setOf(
+        "cd", "ls", "ll", "dir", "pwd", "cat", "head", "tail", "mkdir", "rm", "cp", "mv",
+        "touch", "echo", "chmod", "clear", "cls", "help", "?", "pip", "pip3", "pkg", "apt",
+        "apt-get", "git", "curl", "wget", "unzip", "python", "python3", "py", "run",
+        "termux-setup-storage", "storage", "uname", "whoami", "id", "df", "ps", "ping",
+        "env", "date"
+    )
 
     private val logRenderRunnable = Runnable {
         renderScheduled.set(false)
@@ -111,13 +136,23 @@ class MainActivity : AppCompatActivity() {
     private val stateListener: (Boolean) -> Unit = { running ->
         runOnUiThread {
             if (!isFinishing && !isDestroyed) {
-                updateStatusUi(running)
+                updateStatusUi(running, force = true)
+                refreshActiveScriptLabel()
+            }
+        }
+    }
+
+    private val storageListener: () -> Unit = {
+        runOnUiThread {
+            if (!isFinishing && !isDestroyed) {
+                requestStoragePermission()
             }
         }
     }
 
     private val statsTicker = object : Runnable {
         override fun run() {
+            updateRamTelemetry()
             if (currentTab == 0 && BotService.isRunning) {
                 fetchLiveStats()
             }
@@ -137,6 +172,7 @@ class MainActivity : AppCompatActivity() {
 
         bindViews()
         loadCompactHeaderLogo()
+        applyTheme()
         requestStartupPermissions()
         UpdateChecker.check(this, manual = false)
 
@@ -148,12 +184,15 @@ class MainActivity : AppCompatActivity() {
 
         refreshActiveScriptLabel()
         refreshBatteryStatus()
+        refreshStorageStatus()
+        updateRamTelemetry()
         showTab(0)
         ensureBotStarted()
         scheduleLogRender(immediate = true)
     }
 
     private fun bindViews() {
+        rootLayout = findViewById(R.id.rootLayout)
         ivHeaderLogo = findViewById(R.id.ivHeaderLogo)
         tvStatus = findViewById(R.id.tvStatus)
         btnToggleBot = findViewById(R.id.btnToggleBot)
@@ -176,16 +215,94 @@ class MainActivity : AppCompatActivity() {
         tvStatUptime = findViewById(R.id.tvStatUptime)
         tvStatExp = findViewById(R.id.tvStatExp)
         tvStatExpRate = findViewById(R.id.tvStatExpRate)
+        tvRamTelemetry = findViewById(R.id.tvRamTelemetry)
         tvHomeLogs = findViewById(R.id.tvHomeLogs)
         etHomeInput = findViewById(R.id.etHomeInput)
 
         scrollLogs = findViewById(R.id.scrollLogs)
         tvLogs = findViewById(R.id.tvLogs)
         etInput = findViewById(R.id.etInput)
+        btnTermMode = findViewById(R.id.btnTermMode)
+        btnToggleScroll = findViewById(R.id.btnToggleScroll)
         webDashboard = findViewById(R.id.webDashboard)
         tvActiveScript = findViewById(R.id.tvActiveScript)
         tvBatteryStatus = findViewById(R.id.tvBatteryStatus)
+        tvStorageStatus = findViewById(R.id.tvStorageStatus)
+        tvThemeStatus = findViewById(R.id.tvThemeStatus)
+        btnToggleTheme = findViewById(R.id.btnToggleTheme)
         etPipPkg = findViewById(R.id.etPipPkg)
+    }
+
+    private fun applyTheme() {
+        val dark = ThemeManager.isDark(this)
+        ThemeManager.applySystemBars(this, dark)
+        rootLayout.setBackgroundResource(
+            if (dark) R.drawable.bg_ios_canvas_dark else R.drawable.bg_ios_canvas_light
+        )
+
+        val elevatedIds = listOf(R.id.cardHeader, R.id.bottomDock)
+        for (id in elevatedIds) {
+            findViewById<View>(id).setBackgroundResource(ThemeManager.elevatedBgRes(dark))
+        }
+
+        val cardIds = listOf(
+            R.id.cardStatGlory, R.id.cardStatActive, R.id.cardStatBots, R.id.cardStatExp,
+            R.id.cardHomeControls, R.id.cardHomeLogs, R.id.layoutTerminal, R.id.layoutDashboard,
+            R.id.cardTheme, R.id.cardStorage, R.id.cardModules, R.id.cardBackground,
+            R.id.cardScripts, R.id.cardUpdates, R.id.cardDeveloper
+        )
+        for (id in cardIds) {
+            findViewById<View>(id).setBackgroundResource(ThemeManager.cardBgRes(dark))
+        }
+
+        val tileIds = listOf(
+            R.id.tileMod1, R.id.tileMod2, R.id.tileMod3, R.id.tileMod4,
+            R.id.tileMod5, R.id.tileMod6, R.id.tileMod7, R.id.tileMod8
+        )
+        for (id in tileIds) {
+            findViewById<View>(id).setBackgroundResource(ThemeManager.pillBgRes(dark))
+        }
+
+        val skipIds = setOf(R.id.tvHomeLogs, R.id.tvLogs, R.id.tvStatus, R.id.tvBatteryStatus, R.id.tvStorageStatus)
+        ThemeManager.applyTextHierarchy(rootLayout, dark, skipIds)
+
+        ThemeManager.styleEditText(etHomeInput, dark)
+        ThemeManager.styleEditText(etInput, dark)
+        ThemeManager.styleEditText(etPipPkg, dark)
+
+        val primaryBtns = listOf(
+            R.id.btnHomeSend, R.id.btnSend, R.id.btnToggleTheme, R.id.btnGrantStorage,
+            R.id.btnBatteryIgnore, R.id.btnImportFile, R.id.btnPipInstall, R.id.btnCheckUpdate
+        )
+        for (id in primaryBtns) {
+            ThemeManager.stylePrimaryButton(findViewById(id), dark)
+        }
+
+        val secondaryBtns = listOf(
+            R.id.btnHomeWeb, R.id.btnHomeFiles, R.id.btnRefreshWeb, R.id.btnBrowseFiles,
+            R.id.btnBackupAccounts, R.id.btnMiuiAutostart, R.id.btnBgTutorial,
+            R.id.btnSelectScript, R.id.btnTgOwner, R.id.btnTgChannel, R.id.btnTgGroup, R.id.btnTgAi,
+            R.id.btnQuick1, R.id.btnQuick2, R.id.btnQuick3, R.id.btnQuick4,
+            R.id.btnQuickEnter, R.id.btnShortSd, R.id.btnShortPip, R.id.btnShortStorage,
+            R.id.btnToggleScroll, R.id.btnCopyLogs
+        )
+        for (id in secondaryBtns) {
+            ThemeManager.styleSecondaryButton(findViewById(id), dark)
+        }
+
+        ThemeManager.styleDangerButton(findViewById(R.id.btnResetDefault), dark)
+        ThemeManager.styleDangerButton(findViewById(R.id.btnClearLogs), dark)
+
+        tvThemeStatus.text = if (dark) {
+            "Active Theme: Black & White (Dark)"
+        } else {
+            "Active Theme: White & Black (Light)"
+        }
+        btnToggleTheme.text = if (dark) "Switch to White Theme" else "Switch to Black Theme"
+
+        updateTermModeButtonUi()
+        updateStatusUi(BotService.isRunning, force = true)
+        styleBottomTabs()
     }
 
     private fun loadCompactHeaderLogo() {
@@ -205,13 +322,65 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun getUsedRamMb(): Int {
+        return try {
+            val mi = Debug.MemoryInfo()
+            Debug.getMemoryInfo(mi)
+            (mi.totalPss / 1024).coerceAtLeast(1)
+        } catch (_: Exception) {
+            ((Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / (1024 * 1024)).toInt()
+        }
+    }
+
+    private fun updateRamTelemetry() {
+        val mb = getUsedRamMb()
+        tvRamTelemetry.text = "RAM ${mb}MB"
+    }
+
     private fun toggleBotState() {
         if (BotService.isRunning) {
             startService(Intent(this, BotService::class.java).setAction(BotService.ACTION_STOP))
-            updateStatusUi(false)
+            updateStatusUi(false, force = true)
         } else {
             BotService.userStoppedExplicitly = false
             ensureBotStarted()
+        }
+    }
+
+    private fun looksLikeShellCommand(raw: String): Boolean {
+        val text = raw.trim()
+        if (text.isEmpty()) return false
+        if (text.contains('\n') || text.contains("&&") || text.contains(';')) return true
+        if (text.startsWith("$ ")) return true
+        if (text.startsWith("/sdcard", true) ||
+            text.startsWith("/storage/", true) ||
+            text.startsWith("~/") ||
+            text.startsWith("./")
+        ) return true
+        val firstTok = text.split(Regex("\\s+"), limit = 2)[0].lowercase()
+        if (firstTok in shellCommandsSet) return true
+        if (firstTok.endsWith(".py") || firstTok.endsWith(".zip")) return true
+        return false
+    }
+
+    private fun dispatchTerminalSubmission(rawText: String, showToastIfEmpty: Boolean = false) {
+        val trimmed = rawText.trim()
+        val cleanCmd = if (trimmed.startsWith("$ ")) trimmed.substring(2).trim() else trimmed
+
+        val useShell = when (termMode) {
+            TermMode.SHELL -> true
+            TermMode.BOT -> false
+            TermMode.AUTO -> !BotService.isRunning || looksLikeShellCommand(cleanCmd)
+        }
+
+        if (useShell) {
+            if (cleanCmd.isEmpty()) {
+                if (showToastIfEmpty) Toast.makeText(this, "Enter a command", Toast.LENGTH_SHORT).show()
+                return
+            }
+            BotService.runShellCommandAsync(this, cleanCmd)
+        } else {
+            BotService.sendInput(rawText)
         }
     }
 
@@ -222,6 +391,9 @@ class MainActivity : AppCompatActivity() {
             showTab(2)
             if (!BotService.isRunning && !BotService.userStoppedExplicitly) ensureBotStarted()
         }
+        findViewById<Button>(R.id.btnHomeFiles).setOnClickListener {
+            openFileExplorer()
+        }
         findViewById<TextView>(R.id.tvOpenTerminalLink).setOnClickListener {
             showTab(1)
         }
@@ -229,7 +401,7 @@ class MainActivity : AppCompatActivity() {
         val submitHome = {
             val text = etHomeInput.text.toString()
             etHomeInput.setText("")
-            BotService.sendInput(text)
+            dispatchTerminalSubmission(text)
         }
         findViewById<Button>(R.id.btnHomeSend).setOnClickListener { submitHome() }
         etHomeInput.setOnEditorActionListener { _, actionId, _ ->
@@ -238,6 +410,20 @@ class MainActivity : AppCompatActivity() {
                 true
             } else false
         }
+    }
+
+    private fun openFileExplorer() {
+        val dlDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        val startDir = if (hasStoragePermission() && dlDir.exists()) dlDir else File(filesDir, "bot_data")
+        FileExplorerDialog.show(
+            context = this,
+            startDir = startDir,
+            onNeedStoragePermission = { requestStoragePermission() },
+            onLaunchedScript = {
+                showTab(1)
+                refreshActiveScriptLabel()
+            }
+        )
     }
 
     private fun setupBottomNav() {
@@ -251,6 +437,7 @@ class MainActivity : AppCompatActivity() {
             showTab(3)
             refreshActiveScriptLabel()
             refreshBatteryStatus()
+            refreshStorageStatus()
             if (!modulesRefreshed) {
                 refreshModuleStatusCards()
             } else {
@@ -295,11 +482,36 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun updateTermModeButtonUi() {
+        val dark = ThemeManager.isDark(this)
+        btnTermMode.text = termMode.label
+        when (termMode) {
+            TermMode.AUTO -> {
+                ThemeManager.stylePrimaryButton(btnTermMode, dark)
+                etInput.hint = "Cmd (pip, git, cd, python /sdcard/...) or reply..."
+            }
+            TermMode.SHELL -> {
+                ThemeManager.styleSecondaryButton(btnTermMode, dark)
+                etInput.hint = "Shell Cmd (cd, ls, pip, git clone, python ...)"
+            }
+            TermMode.BOT -> {
+                ThemeManager.styleSecondaryButton(btnTermMode, dark)
+                etInput.hint = "Bot Stdin Reply (1, 2, IND, Guild ID...)"
+            }
+        }
+    }
+
     private fun setupTerminalControls() {
+        btnTermMode.setOnClickListener {
+            val nextIdx = (termMode.ordinal + 1) % TermMode.values().size
+            termMode = TermMode.values()[nextIdx]
+            updateTermModeButtonUi()
+        }
+
         val submitInput = {
             val text = etInput.text.toString()
             etInput.setText("")
-            BotService.sendInput(text)
+            dispatchTerminalSubmission(text)
         }
         findViewById<Button>(R.id.btnSend).setOnClickListener { submitInput() }
         etInput.setOnEditorActionListener { _, actionId, _ ->
@@ -314,6 +526,25 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnQuick3).setOnClickListener { BotService.sendInput("3") }
         findViewById<Button>(R.id.btnQuick4).setOnClickListener { BotService.sendInput("4") }
         findViewById<Button>(R.id.btnQuickEnter).setOnClickListener { BotService.sendInput("") }
+
+        findViewById<Button>(R.id.btnShortSd).setOnClickListener {
+            BotService.runShellCommandAsync(this, "ls /sdcard/Download")
+        }
+        findViewById<Button>(R.id.btnShortPip).setOnClickListener {
+            BotService.runShellCommandAsync(this, "pip list")
+        }
+        findViewById<Button>(R.id.btnShortStorage).setOnClickListener {
+            BotService.runShellCommandAsync(this, "termux-setup-storage")
+        }
+
+        btnToggleScroll.setOnClickListener {
+            followScroll = !followScroll
+            btnToggleScroll.text = if (followScroll) "Follow ↓" else "Paused ⏸"
+            if (followScroll) {
+                scrollLogs.post { scrollLogs.fullScroll(View.FOCUS_DOWN) }
+            }
+        }
+
         findViewById<Button>(R.id.btnCopyLogs).setOnClickListener {
             val plain = AnsiRenderer.stripAnsi(BotService.getLogsSnapshot())
             if (plain.isEmpty()) {
@@ -324,6 +555,7 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Logs copied to clipboard", Toast.LENGTH_SHORT).show()
             }
         }
+
         findViewById<Button>(R.id.btnClearLogs).setOnClickListener {
             BotService.clearLogs()
             lastRenderedLogVersion = -1L
@@ -338,6 +570,15 @@ class MainActivity : AppCompatActivity() {
             findViewById<TextView>(R.id.tvAppVersion).text = "Installed Version: v${pInfo.versionName}"
         } catch (_: Exception) {
         }
+
+        btnToggleTheme.setOnClickListener {
+            ThemeManager.toggle(this)
+            applyTheme()
+        }
+
+        findViewById<Button>(R.id.btnGrantStorage).setOnClickListener { requestStoragePermission() }
+        findViewById<Button>(R.id.btnBrowseFiles).setOnClickListener { openFileExplorer() }
+        findViewById<Button>(R.id.btnBackupAccounts).setOnClickListener { backupAccountsToSdcard() }
 
         findViewById<Button>(R.id.btnBatteryIgnore).setOnClickListener { requestIgnoreBattery() }
         findViewById<Button>(R.id.btnMiuiAutostart).setOnClickListener { openMiuiAutostart() }
@@ -380,11 +621,33 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnTgAi).setOnClickListener { openUrl("https://t.me/buildwithrauf") }
     }
 
+    private fun backupAccountsToSdcard() {
+        if (!hasStoragePermission()) {
+            Toast.makeText(this, "Grant Storage Access first", Toast.LENGTH_SHORT).show()
+            requestStoragePermission()
+            return
+        }
+        val src = File(filesDir, "bot_data/accounts.json")
+        if (!src.exists()) {
+            Toast.makeText(this, "accounts.json not found yet", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            val dl = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            if (!dl.exists()) dl.mkdirs()
+            val dst = File(dl, "rauf_accounts_backup.json")
+            src.copyTo(dst, overwrite = true)
+            Toast.makeText(this, "Backed up to /sdcard/Download/rauf_accounts_backup.json", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Backup failed: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun updateRamModuleCard() {
         findViewById<TextView>(R.id.tvModRamEngine).text = if (BotService.isRunning) {
-            "AES-256 Active in RAM ✓"
+            "Active in RAM ✓"
         } else {
-            "AES-256 Ready Offline ✓"
+            "Ready Offline ✓"
         }
     }
 
@@ -548,7 +811,7 @@ class MainActivity : AppCompatActivity() {
             .sorted()
             .toList()
 
-        val labels = mutableListOf("Built-in Rauf Glory Pro (100% RAM Encrypted)")
+        val labels = mutableListOf("Built-in Rauf Glory Pro (100% RAM)")
         val values = mutableListOf(BotService.BUILTIN_RAM_ENTRY)
         for (s in customScripts) {
             labels.add(s)
@@ -558,12 +821,66 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle("Choose Engine / Script")
             .setItems(labels.toTypedArray()) { _, idx ->
-                BotService.setEntryScript(this, values[idx])
+                BotService.restartWithScript(this, values[idx], "[]")
                 refreshActiveScriptLabel()
-                Toast.makeText(this, "Selected: ${labels[idx]} (restart engine to apply)", Toast.LENGTH_SHORT).show()
+                showTab(1)
+                Toast.makeText(this, "Launching ${labels[idx]}", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("Cancel", null)
             .show()
+    }
+
+    private fun hasStoragePermission(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Environment.isExternalStorageManager()
+        } else {
+            ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+                PackageManager.PERMISSION_GRANTED
+        }
+    }
+
+    private fun requestStoragePermission() {
+        if (hasStoragePermission()) {
+            refreshStorageStatus()
+            Toast.makeText(this, "Storage Access Already Granted ✓", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                    data = Uri.parse("package:$packageName")
+                }
+                startActivity(intent)
+                return
+            } catch (_: Exception) {
+            }
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            } catch (_: Exception) {
+            }
+        } else {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(
+                    Manifest.permission.READ_EXTERNAL_STORAGE,
+                    Manifest.permission.WRITE_EXTERNAL_STORAGE
+                ),
+                101
+            )
+        }
+    }
+
+    private fun refreshStorageStatus() {
+        val ok = hasStoragePermission()
+        tvStorageStatus.text = if (ok) {
+            "All Files Access: Granted (/sdcard Ready ✓)"
+        } else {
+            "All Files Access: Restricted — Tap 'Grant Storage' for /sdcard"
+        }
+        val dark = ThemeManager.isDark(this)
+        tvStorageStatus.setTextColor(
+            if (ok) ThemeManager.primaryText(dark) else Color.parseColor(if (dark) "#FCA5A5" else "#B91C1C")
+        )
     }
 
     private fun showBackgroundTutorial() {
@@ -632,12 +949,15 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             val pm = getSystemService(PowerManager::class.java)
             val ok = pm.isIgnoringBatteryOptimizations(packageName)
+            val dark = ThemeManager.isDark(this)
             tvBatteryStatus.text = if (ok) {
                 "Battery Protection: Unrestricted (Recommended ✓)"
             } else {
                 "Battery Protection: Restricted — tap 'Unrestrict Battery'"
             }
-            tvBatteryStatus.setTextColor(Color.parseColor(if (ok) "#10B981" else "#FBBF24"))
+            tvBatteryStatus.setTextColor(
+                if (ok) ThemeManager.primaryText(dark) else Color.parseColor(if (dark) "#FCA5A5" else "#B91C1C")
+            )
         }
     }
 
@@ -650,7 +970,19 @@ class MainActivity : AppCompatActivity() {
             }
         }
         val prefs = getSharedPreferences(BotService.PREFS_NAME, MODE_PRIVATE)
-        if (!prefs.getBoolean("asked_battery_v4", false)) {
+        if (!prefs.getBoolean("asked_storage_v5", false) && !hasStoragePermission()) {
+            prefs.edit().putBoolean("asked_storage_v5", true).apply()
+            handler.postDelayed({
+                if (!isFinishing && !isDestroyed && !hasStoragePermission()) {
+                    AlertDialog.Builder(this)
+                        .setTitle("Storage Access Recommended")
+                        .setMessage("Grant All Files Access so terminal commands (cd /sdcard, python /sdcard/bot.py, file browser) can auto-import and run bots directly.")
+                        .setPositiveButton("Grant Storage") { _, _ -> requestStoragePermission() }
+                        .setNegativeButton("Later", null)
+                        .show()
+                }
+            }, 1400L)
+        } else if (!prefs.getBoolean("asked_battery_v4", false)) {
             prefs.edit().putBoolean("asked_battery_v4", true).apply()
             handler.postDelayed({
                 if (!isFinishing && !isDestroyed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -726,9 +1058,8 @@ class MainActivity : AppCompatActivity() {
                 if (isFinishing || isDestroyed || currentTab != tab) return@runOnUiThread
                 lastRenderedLogVersion = ver
                 if (tab == 1) {
-                    val wasAtBottom = !scrollLogs.canScrollVertically(1)
                     tvLogs.setText(spanned, TextView.BufferType.SPANNABLE)
-                    if (wasAtBottom) {
+                    if (followScroll) {
                         scrollLogs.post { scrollLogs.fullScroll(View.FOCUS_DOWN) }
                     }
                 } else if (tab == 0) {
@@ -746,9 +1077,9 @@ class MainActivity : AppCompatActivity() {
             } else {
                 startService(intent)
             }
-            updateStatusUi(true)
+            updateStatusUi(true, force = true)
         } else {
-            updateStatusUi(BotService.isRunning)
+            updateStatusUi(BotService.isRunning, force = true)
         }
     }
 
@@ -756,14 +1087,16 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         BotService.addLogListener(logListener)
         BotService.addStateListener(stateListener)
+        BotService.addStorageListener(storageListener)
         handler.post(statsTicker)
         scheduleLogRender(immediate = true)
     }
 
     override fun onResume() {
         super.onResume()
-        updateStatusUi(BotService.isRunning)
+        updateStatusUi(BotService.isRunning, force = true)
         refreshBatteryStatus()
+        refreshStorageStatus()
         if (currentTab == 2) {
             webDashboard.onResume()
             webDashboard.resumeTimers()
@@ -780,6 +1113,7 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
         BotService.removeLogListener(logListener)
         BotService.removeStateListener(stateListener)
+        BotService.removeStorageListener(storageListener)
         handler.removeCallbacks(statsTicker)
         handler.removeCallbacks(logRenderRunnable)
         renderScheduled.set(false)
@@ -797,6 +1131,20 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    private fun styleBottomTabs() {
+        val dark = ThemeManager.isDark(this)
+        val buttons = listOf(btnTabHome, btnTabTerminal, btnTabDashboard, btnTabSettings)
+        buttons.forEachIndexed { i, btn ->
+            val active = (i == currentTab)
+            btn.backgroundTintList = ColorStateList.valueOf(
+                if (active) ThemeManager.accentPrimaryBg(dark) else Color.TRANSPARENT
+            )
+            btn.setTextColor(
+                if (active) ThemeManager.accentPrimaryFg(dark) else ThemeManager.secondaryText(dark)
+            )
+        }
+    }
+
     private fun showTab(idx: Int) {
         currentTab = idx
         layoutHome.visibility = if (idx == 0) View.VISIBLE else View.GONE
@@ -804,14 +1152,7 @@ class MainActivity : AppCompatActivity() {
         layoutDashboard.visibility = if (idx == 2) View.VISIBLE else View.GONE
         layoutSettings.visibility = if (idx == 3) View.VISIBLE else View.GONE
 
-        val buttons = listOf(btnTabHome, btnTabTerminal, btnTabDashboard, btnTabSettings)
-        buttons.forEachIndexed { i, btn ->
-            val active = (i == idx)
-            btn.backgroundTintList = ColorStateList.valueOf(
-                if (active) Color.parseColor("#1E293B") else Color.TRANSPARENT
-            )
-            btn.setTextColor(Color.parseColor(if (active) "#10B981" else "#94A3B8"))
-        }
+        styleBottomTabs()
 
         if (idx == 2) {
             webDashboard.onResume()
@@ -831,27 +1172,24 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateStatusUi(running: Boolean) {
-        if (lastUiRunning == running) return
+    private fun updateStatusUi(running: Boolean, force: Boolean = false) {
+        if (!force && lastUiRunning == running) return
         lastUiRunning = running
+        val dark = ThemeManager.isDark(this)
         if (running) {
-            tvStatus.text = "100% RAM • 127.0.0.1:20000"
-            tvStatus.setTextColor(Color.parseColor("#10B981"))
+            tvStatus.text = "ACTIVE • 127.0.0.1:20000"
+            tvStatus.setTextColor(ThemeManager.primaryText(dark))
             btnToggleBot.text = "Stop"
-            btnToggleBot.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#EF4444"))
-            btnToggleBot.setTextColor(Color.WHITE)
+            ThemeManager.styleDangerButton(btnToggleBot, dark)
             btnHomeEngine.text = "Stop Engine"
-            btnHomeEngine.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#EF4444"))
-            btnHomeEngine.setTextColor(Color.WHITE)
+            ThemeManager.styleDangerButton(btnHomeEngine, dark)
         } else {
             tvStatus.text = "STOPPED • 127.0.0.1:20000"
-            tvStatus.setTextColor(Color.parseColor("#94A3B8"))
+            tvStatus.setTextColor(ThemeManager.secondaryText(dark))
             btnToggleBot.text = "Start"
-            btnToggleBot.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#10B981"))
-            btnToggleBot.setTextColor(Color.parseColor("#070B10"))
+            ThemeManager.stylePrimaryButton(btnToggleBot, dark)
             btnHomeEngine.text = "Start Engine"
-            btnHomeEngine.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#10B981"))
-            btnHomeEngine.setTextColor(Color.parseColor("#070B10"))
+            ThemeManager.stylePrimaryButton(btnHomeEngine, dark)
         }
     }
 }

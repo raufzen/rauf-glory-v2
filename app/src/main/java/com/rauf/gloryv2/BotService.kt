@@ -30,17 +30,29 @@ class BotService : Service() {
     interface RunnerCallback {
         fun onLog(line: String)
         fun onStopped()
+        fun onClear()
+        fun onRequestStorage()
+        fun onLaunchScript(relScriptPath: String, argsJson: String)
+    }
+
+    open class BaseCallback : RunnerCallback {
+        override fun onLog(line: String) = appendLog(line)
+        override fun onStopped() {}
+        override fun onClear() = clearLogs()
+        override fun onRequestStorage() = notifyStorageRequest()
+        override fun onLaunchScript(relScriptPath: String, argsJson: String) {}
     }
 
     companion object {
         const val ACTION_START = "com.rauf.gloryv2.START"
         const val ACTION_STOP = "com.rauf.gloryv2.STOP"
+        const val ACTION_RESTART = "com.rauf.gloryv2.RESTART"
         const val PREFS_NAME = "rauf_glory_prefs"
         const val KEY_ENTRY_SCRIPT = "entry_script"
         const val BUILTIN_RAM_ENTRY = "__builtin__"
         private const val CHANNEL_ID = "rauf_glory_bot"
         private const val NOTIF_ID = 1001
-        private const val MAX_LOG_LINES = 220
+        private const val MAX_LOG_LINES = 250
 
         private val MASKED_SEED = byteArrayOf(
             0xF5.toByte(), 0xE6.toByte(), 0xF2.toByte(), 0xE1.toByte(),
@@ -66,18 +78,28 @@ class BotService : Service() {
         @Volatile
         var userStoppedExplicitly: Boolean = false
 
+        @Volatile
+        var pendingScriptArgsJson: String = "[]"
+
         private val logBuffer = ArrayDeque<String>(MAX_LOG_LINES + 8)
         private val logVersion = AtomicLong(0L)
         private val logListeners = CopyOnWriteArrayList<() -> Unit>()
         private val stateListeners = CopyOnWriteArrayList<(Boolean) -> Unit>()
+        private val storageListeners = CopyOnWriteArrayList<() -> Unit>()
 
-        // Offload Chaquopy JNI calls (push_input / request_stop) off the UI thread to avoid GIL stalls
+        // Offload Chaquopy JNI & Shell execution off the Main UI thread
         private val jniExecutor = Executors.newSingleThreadExecutor { r ->
             Thread(r, "RaufJniBridge").apply { isDaemon = true }
+        }
+        private val shellExecutor = Executors.newSingleThreadExecutor { r ->
+            Thread(r, "RaufShellRunner").apply { isDaemon = true }
         }
 
         @Volatile
         private var runnerModule: PyObject? = null
+
+        @Volatile
+        private var activeWorkerRef: Thread? = null
 
         fun addLogListener(listener: () -> Unit) {
             logListeners.add(listener)
@@ -95,10 +117,24 @@ class BotService : Service() {
             stateListeners.remove(listener)
         }
 
+        fun addStorageListener(listener: () -> Unit) {
+            storageListeners.add(listener)
+        }
+
+        fun removeStorageListener(listener: () -> Unit) {
+            storageListeners.remove(listener)
+        }
+
         private fun notifyState(running: Boolean) {
             isRunning = running
             for (l in stateListeners) {
                 l(running)
+            }
+        }
+
+        private fun notifyStorageRequest() {
+            for (l in storageListeners) {
+                l()
             }
         }
 
@@ -177,6 +213,52 @@ class BotService : Service() {
                 .edit().putString(KEY_ENTRY_SCRIPT, script).apply()
         }
 
+        fun restartWithScript(context: Context, relScript: String, argsJson: String = "[]") {
+            val appCtx = context.applicationContext
+            setEntryScript(appCtx, relScript)
+            pendingScriptArgsJson = argsJson
+            userStoppedExplicitly = false
+            try {
+                runnerModule?.callAttr("request_stop")
+            } catch (_: Exception) {
+            }
+            try {
+                activeWorkerRef?.join(900)
+            } catch (_: Exception) {
+            }
+            val intent = Intent(appCtx, BotService::class.java).setAction(ACTION_RESTART)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                appCtx.startForegroundService(intent)
+            } else {
+                appCtx.startService(intent)
+            }
+        }
+
+        fun runShellCommandAsync(context: Context, cmdText: String) {
+            val appCtx = context.applicationContext
+            shellExecutor.execute {
+                try {
+                    if (!Python.isStarted()) {
+                        Python.start(AndroidPlatform(appCtx))
+                    }
+                    val py = Python.getInstance()
+                    val mod = py.getModule("android_runner")
+                    runnerModule = mod
+                    val dataDir = File(appCtx.filesDir, "bot_data")
+                    if (!dataDir.exists()) dataDir.mkdirs()
+
+                    val cb = object : BaseCallback() {
+                        override fun onLaunchScript(relScriptPath: String, argsJson: String) {
+                            restartWithScript(appCtx, relScriptPath, argsJson)
+                        }
+                    }
+                    mod.callAttr("run_shell_command", cmdText, dataDir.absolutePath, cb)
+                } catch (e: Exception) {
+                    appendLog("\u001B[91m[!] Shell error: ${e.message}\u001B[0m")
+                }
+            }
+        }
+
         fun getRuntimeModulesJson(context: Context): String? {
             return try {
                 if (!Python.isStarted()) {
@@ -191,7 +273,7 @@ class BotService : Service() {
         }
 
         fun installPackagesAsync(context: Context, specsText: String, onDone: () -> Unit = {}) {
-            Thread {
+            shellExecutor.execute {
                 try {
                     if (!Python.isStarted()) {
                         Python.start(AndroidPlatform(context.applicationContext))
@@ -200,22 +282,12 @@ class BotService : Service() {
                     val mod = py.getModule("android_runner")
                     val dataDir = File(context.filesDir, "bot_data")
                     if (!dataDir.exists()) dataDir.mkdirs()
-                    val cb = object : RunnerCallback {
-                        override fun onLog(line: String) {
-                            appendLog(line)
-                        }
-                        override fun onStopped() {}
-                    }
-                    mod.callAttr("install_packages", specsText, dataDir.absolutePath, cb)
+                    mod.callAttr("install_packages", specsText, dataDir.absolutePath, BaseCallback())
                 } catch (e: Exception) {
                     appendLog("\u001B[91m[!] Package install error: ${e.message}\u001B[0m")
                 } finally {
                     onDone()
                 }
-            }.apply {
-                name = "RaufPipInstaller"
-                isDaemon = true
-                start()
             }
         }
     }
@@ -238,10 +310,16 @@ class BotService : Service() {
                 stopBot()
                 return START_NOT_STICKY
             }
+            ACTION_RESTART -> {
+                userStoppedExplicitly = false
+                notifyState(false)
+                startForegroundNotification()
+                startBotThread(forceNew = true)
+            }
             ACTION_START, null -> {
                 userStoppedExplicitly = false
                 startForegroundNotification()
-                startBotThread()
+                startBotThread(forceNew = false)
             }
         }
         return START_STICKY
@@ -275,8 +353,8 @@ class BotService : Service() {
         )
 
         val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("RAUF GLORY PRO — Running (100% RAM)")
-            .setContentText("Engine active in background • 127.0.0.1:20000")
+            .setContentTitle("RAUF GLORY PRO — Active")
+            .setContentText("Running in background • 127.0.0.1:20000")
             .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setContentIntent(openIntent)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopIntent)
@@ -293,7 +371,6 @@ class BotService : Service() {
     private fun extractRuntimeAssets(dataDir: File, forceOverwrite: Boolean = false) {
         if (!dataDir.exists()) dataDir.mkdirs()
 
-        // Wipe legacy unencrypted built-in .py files from older versions
         val cleanMarker = File(dataDir, ".v40_ram_clean")
         if (!cleanMarker.exists()) {
             for (name in LEGACY_BUILTIN_PY) {
@@ -382,16 +459,19 @@ class BotService : Service() {
         }
     }
 
-    private fun startBotThread() {
-        if (isRunning) return
+    private fun startBotThread(forceNew: Boolean = false) {
+        if (!forceNew && isRunning) return
         val myGen = activeGeneration.incrementAndGet()
         notifyState(true)
         acquireLocks()
 
-        workerThread = Thread {
+        val argsToUse = pendingScriptArgsJson
+        pendingScriptArgsJson = "[]"
+
+        val t = Thread {
             try {
                 val dataDir = File(filesDir, "bot_data")
-                appendLog("\u001B[38;5;45m[*] Preparing Rauf Glory Pro (100% RAM)...\u001B[0m")
+                appendLog("\u001B[38;5;45m[*] Preparing Rauf Glory Pro...\u001B[0m")
                 extractRuntimeAssets(dataDir)
 
                 if (!Python.isStarted()) {
@@ -402,11 +482,7 @@ class BotService : Service() {
                 runnerModule = mod
 
                 val entryScript = getEntryScript(applicationContext)
-                val cb = object : RunnerCallback {
-                    override fun onLog(line: String) {
-                        appendLog(line)
-                    }
-
+                val cb = object : BaseCallback() {
                     override fun onStopped() {
                         if (activeGeneration.get() == myGen) {
                             notifyState(false)
@@ -415,6 +491,10 @@ class BotService : Service() {
                             stopSelf()
                         }
                     }
+
+                    override fun onLaunchScript(relScriptPath: String, argsJson: String) {
+                        restartWithScript(applicationContext, relScriptPath, argsJson)
+                    }
                 }
 
                 if (entryScript == BUILTIN_RAM_ENTRY) {
@@ -422,7 +502,7 @@ class BotService : Service() {
                     val seedBytes = deriveSeedBytes()
                     mod.callAttr("start_ram_bot", rgxBytes, seedBytes, dataDir.absolutePath, cb)
                 } else {
-                    mod.callAttr("start_bot", dataDir.absolutePath, entryScript, cb)
+                    mod.callAttr("start_bot", dataDir.absolutePath, entryScript, argsToUse, cb)
                 }
             } catch (e: Exception) {
                 if (activeGeneration.get() == myGen) {
@@ -437,6 +517,8 @@ class BotService : Service() {
             isDaemon = true
             start()
         }
+        workerThread = t
+        activeWorkerRef = t
     }
 
     private fun stopBot() {

@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/splashRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_liquid_bg">
+    android:background="@drawable/bg_ios_canvas_dark">
 
     <LinearLayout
         android:id="@+id/splashContainer"
@@ -11,15 +13,16 @@
         android:layout_centerInParent="true"
         android:alpha="0"
         android:gravity="center"
-        android:orientation="vertical"
-        android:scaleX="0.82"
-        android:scaleY="0.82">
+        android:orientation="vertical">
 
-        <FrameLayout
-            android:layout_width="136dp"
-            android:layout_height="136dp"
-            android:background="@drawable/bg_glass_card"
-            android:padding="6dp">
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="112dp"
+            android:layout_height="112dp"
+            app:cardBackgroundColor="#000000"
+            app:cardCornerRadius="28dp"
+            app:cardElevation="0dp"
+            app:strokeColor="#40FFFFFF"
+            app:strokeWidth="1dp">
 
             <ImageView
                 android:id="@+id/ivLogo"
@@ -27,35 +30,39 @@
                 android:layout_height="match_parent"
                 android:scaleType="centerCrop"
                 android:src="@drawable/app_logo" />
-        </FrameLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <TextView
+            android:id="@+id/tvSplashTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:letterSpacing="0.1"
+            android:letterSpacing="0.12"
             android:text="RAUF GLORY PRO"
-            android:textColor="#F8FAFC"
-            android:textSize="23sp"
+            android:textColor="#FFFFFF"
+            android:textSize="22sp"
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/tvSplashSub"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="OB55  •  100% RAM ENCRYPTED ENGINE"
-            android:textColor="#10B981"
+            android:letterSpacing="0.08"
+            android:text="OB55 · @Rauf02"
+            android:textColor="#A1A1AA"
             android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
 
     <TextView
+        android:id="@+id/tvSplashFoot"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_alignParentBottom="true"
         android:layout_centerHorizontal="true"
         android:layout_marginBottom="30dp"
-        android:text="Developed by RAUF (@Rauf02)"
-        android:textColor="#64748B"
-        android:textSize="12sp" />
+        android:text="Rauf Glory Pro v5.0"
+        android:textColor="#71717A"
+        android:textSize="11sp" />
 </RelativeLayout>

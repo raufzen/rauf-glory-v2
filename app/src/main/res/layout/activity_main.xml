@@ -1,28 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/rootLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_liquid_bg"
+    android:background="@drawable/bg_ios_canvas_dark"
     android:orientation="vertical">
 
-    <!-- Top Liquid Glass Header -->
+    <!-- Top Floating Header Card -->
     <LinearLayout
+        android:id="@+id/cardHeader"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="10dp"
+        android:layout_marginHorizontal="12dp"
         android:layout_marginTop="10dp"
         android:layout_marginBottom="8dp"
-        android:background="@drawable/bg_glass_card"
+        android:background="@drawable/bg_ios_glass_elevated_dark"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="12dp">
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="10dp">
 
-        <ImageView
-            android:id="@+id/ivHeaderLogo"
-            android:layout_width="42dp"
-            android:layout_height="42dp"
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:layout_marginEnd="10dp"
-            android:scaleType="centerCrop" />
+            app:cardBackgroundColor="#000000"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="0dp"
+            app:strokeColor="#40FFFFFF"
+            app:strokeWidth="1dp">
+
+            <ImageView
+                android:id="@+id/ivHeaderLogo"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="centerCrop" />
+        </com.google.android.material.card.MaterialCardView>
 
         <LinearLayout
             android:layout_width="0dp"
@@ -33,39 +47,49 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:letterSpacing="0.05"
+                android:letterSpacing="0.06"
+                android:tag="title"
                 android:text="RAUF GLORY PRO"
-                android:textColor="#F8FAFC"
-                android:textSize="16sp"
+                android:textColor="#FFFFFF"
+                android:textSize="15sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvStatus"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="100% RAM • 127.0.0.1:20000"
-                android:textColor="#10B981"
-                android:textSize="11sp" />
+                android:layout_marginTop="1dp"
+                android:fontFamily="monospace"
+                android:text="ACTIVE • 127.0.0.1:20000"
+                android:textColor="#D4D4D8"
+                android:textSize="10.5sp" />
         </LinearLayout>
 
         <Button
             android:id="@+id/btnToggleBot"
             android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:backgroundTint="#EF4444"
+            android:layout_height="34dp"
+            android:backgroundTint="#2A1215"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="68dp"
+            android:paddingHorizontal="14dp"
             android:text="Stop"
-            android:textColor="#FFFFFF"
+            android:textAllCaps="false"
+            android:textColor="#FCA5A5"
             android:textSize="12sp"
-            android:textStyle="bold" />
+            android:textStyle="bold"
+            app:cornerRadius="17dp" />
     </LinearLayout>
 
-    <!-- TAB 0: HOME SCREEN (Liquid Glass Dashboard) -->
+    <!-- TAB 0: HOME SCREEN -->
     <ScrollView
         android:id="@+id/layoutHome"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginHorizontal="10dp"
+        android:layout_marginHorizontal="12dp"
         android:layout_weight="1"
+        android:scrollbars="none"
         android:visibility="visible">
 
         <LinearLayout
@@ -74,26 +98,29 @@
             android:orientation="vertical"
             android:paddingBottom="8dp">
 
-            <!-- 2x2 Liquid Glass Stat Cards -->
+            <!-- 2x2 Frosted Stat Grid -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal">
 
                 <LinearLayout
+                    android:id="@+id/cardStatGlory"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="5dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_glass_emerald"
+                    android:background="@drawable/bg_ios_glass_dark"
                     android:orientation="vertical"
                     android:padding="14dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:letterSpacing="0.06"
+                        android:tag="label"
                         android:text="MATCH GLORY"
-                        android:textColor="#6EE7B7"
+                        android:textColor="#A1A1AA"
                         android:textSize="10sp"
                         android:textStyle="bold" />
 
@@ -102,8 +129,9 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
+                        android:tag="title"
                         android:text="0"
-                        android:textColor="#F8FAFC"
+                        android:textColor="#FFFFFF"
                         android:textSize="24sp"
                         android:textStyle="bold" />
 
@@ -112,25 +140,29 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
+                        android:tag="sub"
                         android:text="Matches: 0"
-                        android:textColor="#A7F3D0"
+                        android:textColor="#D4D4D8"
                         android:textSize="11sp" />
                 </LinearLayout>
 
                 <LinearLayout
+                    android:id="@+id/cardStatActive"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="5dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_glass_cyan"
+                    android:background="@drawable/bg_ios_glass_dark"
                     android:orientation="vertical"
                     android:padding="14dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:letterSpacing="0.06"
+                        android:tag="label"
                         android:text="ACTIVE MATCHES"
-                        android:textColor="#7DD3FC"
+                        android:textColor="#A1A1AA"
                         android:textSize="10sp"
                         android:textStyle="bold" />
 
@@ -139,8 +171,9 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
+                        android:tag="title"
                         android:text="0"
-                        android:textColor="#F8FAFC"
+                        android:textColor="#FFFFFF"
                         android:textSize="24sp"
                         android:textStyle="bold" />
 
@@ -149,8 +182,9 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
+                        android:tag="sub"
                         android:text="Started: 0"
-                        android:textColor="#BAE6FD"
+                        android:textColor="#D4D4D8"
                         android:textSize="11sp" />
                 </LinearLayout>
             </LinearLayout>
@@ -162,19 +196,22 @@
                 android:orientation="horizontal">
 
                 <LinearLayout
+                    android:id="@+id/cardStatBots"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="5dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_glass_purple"
+                    android:background="@drawable/bg_ios_glass_dark"
                     android:orientation="vertical"
                     android:padding="14dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:letterSpacing="0.06"
+                        android:tag="label"
                         android:text="ONLINE BOTS"
-                        android:textColor="#D8B4FE"
+                        android:textColor="#A1A1AA"
                         android:textSize="10sp"
                         android:textStyle="bold" />
 
@@ -183,8 +220,9 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
+                        android:tag="title"
                         android:text="0/0"
-                        android:textColor="#F8FAFC"
+                        android:textColor="#FFFFFF"
                         android:textSize="24sp"
                         android:textStyle="bold" />
 
@@ -193,25 +231,29 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
+                        android:tag="sub"
                         android:text="Uptime: 00:00:00"
-                        android:textColor="#E9D5FF"
+                        android:textColor="#D4D4D8"
                         android:textSize="11sp" />
                 </LinearLayout>
 
                 <LinearLayout
+                    android:id="@+id/cardStatExp"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="5dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_glass_amber"
+                    android:background="@drawable/bg_ios_glass_dark"
                     android:orientation="vertical"
                     android:padding="14dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:letterSpacing="0.06"
+                        android:tag="label"
                         android:text="EXP GAINED"
-                        android:textColor="#FDE68A"
+                        android:textColor="#A1A1AA"
                         android:textSize="10sp"
                         android:textStyle="bold" />
 
@@ -220,8 +262,9 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
+                        android:tag="title"
                         android:text="+0"
-                        android:textColor="#F8FAFC"
+                        android:textColor="#FFFFFF"
                         android:textSize="24sp"
                         android:textStyle="bold" />
 
@@ -230,18 +273,20 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
+                        android:tag="sub"
                         android:text="Rate: 0/hr"
-                        android:textColor="#FEF3C7"
+                        android:textColor="#D4D4D8"
                         android:textSize="11sp" />
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Engine Controls & Quick Setup Card -->
+            <!-- Engine Controls & Quick Command Card -->
             <LinearLayout
+                android:id="@+id/cardHomeControls"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:background="@drawable/bg_glass_card"
+                android:background="@drawable/bg_ios_glass_dark"
                 android:orientation="vertical"
                 android:padding="14dp">
 
@@ -255,17 +300,22 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="ENGINE CONTROLS &amp; QUICK REPLY"
-                        android:textColor="#38BDF8"
-                        android:textSize="11sp"
+                        android:letterSpacing="0.06"
+                        android:tag="label"
+                        android:text="ENGINE CONTROLS &amp; COMMANDS"
+                        android:textColor="#A1A1AA"
+                        android:textSize="10.5sp"
                         android:textStyle="bold" />
 
                     <TextView
+                        android:id="@+id/tvRamTelemetry"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="AES-256 RAM ✓"
-                        android:textColor="#10B981"
-                        android:textSize="11sp"
+                        android:fontFamily="monospace"
+                        android:tag="sub"
+                        android:text="RAM -- MB"
+                        android:textColor="#D4D4D8"
+                        android:textSize="10.5sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -278,26 +328,50 @@
                     <Button
                         android:id="@+id/btnHomeEngine"
                         android:layout_width="0dp"
-                        android:layout_height="40dp"
-                        android:layout_marginEnd="6dp"
+                        android:layout_height="38dp"
+                        android:layout_marginEnd="4dp"
                         android:layout_weight="1"
-                        android:backgroundTint="#EF4444"
+                        android:backgroundTint="#2A1215"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         android:text="Stop Engine"
-                        android:textColor="#FFFFFF"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                        android:textAllCaps="false"
+                        android:textColor="#FCA5A5"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="19dp" />
 
                     <Button
                         android:id="@+id/btnHomeWeb"
                         android:layout_width="0dp"
-                        android:layout_height="40dp"
-                        android:layout_marginStart="6dp"
+                        android:layout_height="38dp"
+                        android:layout_marginHorizontal="4dp"
                         android:layout_weight="1"
-                        android:backgroundTint="#1E293B"
-                        android:text="Web Dashboard"
-                        android:textColor="#10B981"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                        android:backgroundTint="#1F1F24"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="Web UI"
+                        android:textAllCaps="false"
+                        android:textColor="#FFFFFF"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="19dp" />
+
+                    <Button
+                        android:id="@+id/btnHomeFiles"
+                        android:layout_width="0dp"
+                        android:layout_height="38dp"
+                        android:layout_marginStart="4dp"
+                        android:layout_weight="1"
+                        android:backgroundTint="#1F1F24"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="Files"
+                        android:textAllCaps="false"
+                        android:textColor="#FFFFFF"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="19dp" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -313,35 +387,41 @@
                         android:layout_height="40dp"
                         android:layout_marginEnd="8dp"
                         android:layout_weight="1"
-                        android:background="@drawable/bg_input"
+                        android:background="@drawable/bg_ios_input_dark"
                         android:fontFamily="monospace"
-                        android:hint="Reply to bot (Mode / Server / Guild ID)..."
+                        android:hint="Reply (1-4) or shell cmd (pip, python /sdcard/...)..."
                         android:imeOptions="actionSend"
                         android:inputType="text"
-                        android:paddingHorizontal="10dp"
+                        android:paddingHorizontal="12dp"
                         android:singleLine="true"
-                        android:textColor="#F8FAFC"
-                        android:textColorHint="#64748B"
-                        android:textSize="12sp" />
+                        android:textColor="#FFFFFF"
+                        android:textColorHint="#A1A1AA"
+                        android:textSize="11.5sp" />
 
                     <Button
                         android:id="@+id/btnHomeSend"
                         android:layout_width="wrap_content"
                         android:layout_height="40dp"
-                        android:backgroundTint="#10B981"
-                        android:text="Send"
-                        android:textColor="#070B10"
+                        android:backgroundTint="#FFFFFF"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="64dp"
+                        android:text="Run"
+                        android:textAllCaps="false"
+                        android:textColor="#000000"
                         android:textSize="12sp"
-                        android:textStyle="bold" />
+                        android:textStyle="bold"
+                        app:cornerRadius="18dp" />
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Live Activity Preview Card -->
+            <!-- Live Activity Logs Card -->
             <LinearLayout
+                android:id="@+id/cardHomeLogs"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:background="@drawable/bg_glass_card"
+                android:background="@drawable/bg_ios_glass_dark"
                 android:orientation="vertical"
                 android:padding="14dp">
 
@@ -355,17 +435,20 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:letterSpacing="0.06"
+                        android:tag="label"
                         android:text="LIVE ACTIVITY LOGS"
-                        android:textColor="#10B981"
-                        android:textSize="11sp"
+                        android:textColor="#A1A1AA"
+                        android:textSize="10.5sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/tvOpenTerminalLink"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:tag="title"
                         android:text="Full Terminal →"
-                        android:textColor="#38BDF8"
+                        android:textColor="#FFFFFF"
                         android:textSize="12sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -374,8 +457,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:background="#05080D"
-                    android:padding="8dp"
+                    android:background="@drawable/bg_ios_terminal"
+                    android:padding="10dp"
                     android:scrollbars="horizontal">
 
                     <TextView
@@ -384,30 +467,30 @@
                         android:layout_height="wrap_content"
                         android:fontFamily="monospace"
                         android:scrollHorizontally="true"
-                        android:text="Starting 100% RAM engine..."
-                        android:textColor="#E2E8F0"
+                        android:text="Starting Rauf Glory Pro..."
+                        android:textColor="#E4E4E7"
                         android:textSize="10sp" />
                 </HorizontalScrollView>
             </LinearLayout>
         </LinearLayout>
     </ScrollView>
 
-    <!-- TAB 1: TERMINAL CONTAINER -->
+    <!-- TAB 1: SMART TERMINAL CONTAINER -->
     <LinearLayout
         android:id="@+id/layoutTerminal"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginHorizontal="10dp"
+        android:layout_marginHorizontal="12dp"
         android:layout_weight="1"
-        android:background="@drawable/bg_glass_card"
+        android:background="@drawable/bg_ios_glass_dark"
         android:orientation="vertical"
-        android:padding="8dp"
+        android:padding="10dp"
         android:visibility="gone">
 
         <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingBottom="6dp"
+            android:paddingBottom="8dp"
             android:scrollbars="none">
 
             <LinearLayout
@@ -416,80 +499,180 @@
                 android:orientation="horizontal">
 
                 <Button
-                    android:id="@+id/btnQuick1"
-                    android:layout_width="42dp"
-                    android:layout_height="32dp"
+                    android:id="@+id/btnTermMode"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
                     android:layout_marginEnd="6dp"
-                    android:backgroundTint="#1E293B"
+                    android:backgroundTint="#FFFFFF"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="11dp"
+                    android:text="Auto Cmd"
+                    android:textAllCaps="false"
+                    android:textColor="#000000"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    app:cornerRadius="15dp" />
+
+                <Button
+                    android:id="@+id/btnQuick1"
+                    android:layout_width="36dp"
+                    android:layout_height="30dp"
+                    android:layout_marginEnd="5dp"
+                    android:backgroundTint="#1F1F24"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:padding="0dp"
                     android:text="1"
-                    android:textColor="#38BDF8"
-                    android:textSize="12sp" />
+                    android:textColor="#FFFFFF"
+                    android:textSize="11.5sp"
+                    app:cornerRadius="15dp" />
 
                 <Button
                     android:id="@+id/btnQuick2"
-                    android:layout_width="42dp"
-                    android:layout_height="32dp"
-                    android:layout_marginEnd="6dp"
-                    android:backgroundTint="#1E293B"
+                    android:layout_width="36dp"
+                    android:layout_height="30dp"
+                    android:layout_marginEnd="5dp"
+                    android:backgroundTint="#1F1F24"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:padding="0dp"
                     android:text="2"
-                    android:textColor="#38BDF8"
-                    android:textSize="12sp" />
+                    android:textColor="#FFFFFF"
+                    android:textSize="11.5sp"
+                    app:cornerRadius="15dp" />
 
                 <Button
                     android:id="@+id/btnQuick3"
-                    android:layout_width="42dp"
-                    android:layout_height="32dp"
-                    android:layout_marginEnd="6dp"
-                    android:backgroundTint="#1E293B"
+                    android:layout_width="36dp"
+                    android:layout_height="30dp"
+                    android:layout_marginEnd="5dp"
+                    android:backgroundTint="#1F1F24"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:padding="0dp"
                     android:text="3"
-                    android:textColor="#38BDF8"
-                    android:textSize="12sp" />
+                    android:textColor="#FFFFFF"
+                    android:textSize="11.5sp"
+                    app:cornerRadius="15dp" />
 
                 <Button
                     android:id="@+id/btnQuick4"
-                    android:layout_width="42dp"
-                    android:layout_height="32dp"
-                    android:layout_marginEnd="6dp"
-                    android:backgroundTint="#1E293B"
+                    android:layout_width="36dp"
+                    android:layout_height="30dp"
+                    android:layout_marginEnd="5dp"
+                    android:backgroundTint="#1F1F24"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:padding="0dp"
                     android:text="4"
-                    android:textColor="#38BDF8"
-                    android:textSize="12sp" />
+                    android:textColor="#FFFFFF"
+                    android:textSize="11.5sp"
+                    app:cornerRadius="15dp" />
 
                 <Button
                     android:id="@+id/btnQuickEnter"
                     android:layout_width="wrap_content"
-                    android:layout_height="32dp"
-                    android:layout_marginEnd="6dp"
-                    android:backgroundTint="#1E293B"
-                    android:paddingHorizontal="12dp"
+                    android:layout_height="30dp"
+                    android:layout_marginEnd="5dp"
+                    android:backgroundTint="#1F1F24"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="10dp"
                     android:text="Enter ↵"
-                    android:textColor="#10B981"
-                    android:textSize="11sp" />
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp"
+                    app:cornerRadius="15dp" />
+
+                <Button
+                    android:id="@+id/btnShortSd"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:layout_marginEnd="5dp"
+                    android:backgroundTint="#1F1F24"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="10dp"
+                    android:text="ls /sdcard"
+                    android:textAllCaps="false"
+                    android:textColor="#D4D4D8"
+                    android:textSize="11sp"
+                    app:cornerRadius="15dp" />
+
+                <Button
+                    android:id="@+id/btnShortPip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:layout_marginEnd="5dp"
+                    android:backgroundTint="#1F1F24"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="10dp"
+                    android:text="pip list"
+                    android:textAllCaps="false"
+                    android:textColor="#D4D4D8"
+                    android:textSize="11sp"
+                    app:cornerRadius="15dp" />
+
+                <Button
+                    android:id="@+id/btnShortStorage"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:layout_marginEnd="5dp"
+                    android:backgroundTint="#1F1F24"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="10dp"
+                    android:text="storage"
+                    android:textAllCaps="false"
+                    android:textColor="#D4D4D8"
+                    android:textSize="11sp"
+                    app:cornerRadius="15dp" />
+
+                <Button
+                    android:id="@+id/btnToggleScroll"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:layout_marginEnd="5dp"
+                    android:backgroundTint="#1F1F24"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="10dp"
+                    android:text="Follow ↓"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp"
+                    app:cornerRadius="15dp" />
 
                 <Button
                     android:id="@+id/btnCopyLogs"
                     android:layout_width="wrap_content"
-                    android:layout_height="32dp"
-                    android:layout_marginEnd="6dp"
-                    android:backgroundTint="#1E293B"
-                    android:paddingHorizontal="12dp"
+                    android:layout_height="30dp"
+                    android:layout_marginEnd="5dp"
+                    android:backgroundTint="#1F1F24"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="10dp"
                     android:text="Copy"
-                    android:textColor="#38BDF8"
-                    android:textSize="11sp" />
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp"
+                    app:cornerRadius="15dp" />
 
                 <Button
                     android:id="@+id/btnClearLogs"
                     android:layout_width="wrap_content"
-                    android:layout_height="32dp"
-                    android:backgroundTint="#1E293B"
-                    android:paddingHorizontal="12dp"
+                    android:layout_height="30dp"
+                    android:backgroundTint="#2A1215"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="10dp"
                     android:text="Clear"
-                    android:textColor="#F87171"
-                    android:textSize="11sp" />
+                    android:textAllCaps="false"
+                    android:textColor="#FCA5A5"
+                    android:textSize="11sp"
+                    app:cornerRadius="15dp" />
             </LinearLayout>
         </HorizontalScrollView>
 
@@ -498,8 +681,8 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:background="#05080D"
-            android:padding="8dp">
+            android:background="@drawable/bg_ios_terminal"
+            android:padding="10dp">
 
             <HorizontalScrollView
                 android:layout_width="match_parent"
@@ -514,7 +697,7 @@
                     android:fontFamily="monospace"
                     android:scrollHorizontally="true"
                     android:text="Starting Rauf Glory Pro...\n"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#E4E4E7"
                     android:textSize="10.5sp" />
             </HorizontalScrollView>
         </ScrollView>
@@ -529,41 +712,49 @@
             <EditText
                 android:id="@+id/etInput"
                 android:layout_width="0dp"
-                android:layout_height="42dp"
+                android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1"
-                android:background="@drawable/bg_input"
+                android:background="@drawable/bg_ios_input_dark"
                 android:fontFamily="monospace"
-                android:hint="Type reply (e.g. 1, IND, guild ID)..."
+                android:hint="Cmd (pip, git, cd, python /sdcard/...) or reply..."
                 android:imeOptions="actionSend"
-                android:inputType="text"
+                android:inputType="textMultiLine"
+                android:maxLines="3"
+                android:minHeight="42dp"
                 android:paddingHorizontal="12dp"
-                android:singleLine="true"
-                android:textColor="#F8FAFC"
-                android:textColorHint="#64748B"
-                android:textSize="13sp" />
+                android:paddingVertical="8dp"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#A1A1AA"
+                android:textSize="12sp" />
 
             <Button
                 android:id="@+id/btnSend"
                 android:layout_width="wrap_content"
                 android:layout_height="42dp"
-                android:backgroundTint="#10B981"
-                android:text="Send"
-                android:textColor="#070B10"
-                android:textStyle="bold" />
+                android:backgroundTint="#FFFFFF"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="68dp"
+                android:text="Run"
+                android:textAllCaps="false"
+                android:textColor="#000000"
+                android:textSize="12.5sp"
+                android:textStyle="bold"
+                app:cornerRadius="18dp" />
         </LinearLayout>
     </LinearLayout>
 
-    <!-- TAB 2: DASHBOARD WEBVIEW CONTAINER -->
+    <!-- TAB 2: WEB UI CONTAINER -->
     <LinearLayout
         android:id="@+id/layoutDashboard"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginHorizontal="10dp"
+        android:layout_marginHorizontal="12dp"
         android:layout_weight="1"
-        android:background="@drawable/bg_glass_card"
+        android:background="@drawable/bg_ios_glass_dark"
         android:orientation="vertical"
-        android:padding="6dp"
+        android:padding="10dp"
         android:visibility="gone">
 
         <LinearLayout
@@ -571,26 +762,32 @@
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="6dp"
-            android:paddingBottom="6dp">
+            android:paddingHorizontal="4dp"
+            android:paddingBottom="8dp">
 
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:fontFamily="monospace"
+                android:tag="title"
                 android:text="http://127.0.0.1:20000"
-                android:textColor="#10B981"
-                android:textSize="12sp" />
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
 
             <Button
                 android:id="@+id/btnRefreshWeb"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
-                android:backgroundTint="#1E293B"
+                android:layout_height="32dp"
+                android:backgroundTint="#1F1F24"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
                 android:text="Refresh"
-                android:textColor="#F8FAFC"
-                android:textSize="11sp" />
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp"
+                app:cornerRadius="16dp" />
         </LinearLayout>
 
         <WebView
@@ -598,16 +795,17 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:background="#070B10" />
+            android:background="#060608" />
     </LinearLayout>
 
-    <!-- TAB 3: SETTINGS, 100% RAM MODULES, BACKGROUND GUIDE & DEVELOPER INFO -->
+    <!-- TAB 3: SETTINGS & STORAGE & MODULES -->
     <ScrollView
         android:id="@+id/layoutSettings"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginHorizontal="10dp"
+        android:layout_marginHorizontal="12dp"
         android:layout_weight="1"
+        android:scrollbars="none"
         android:visibility="gone">
 
         <LinearLayout
@@ -616,29 +814,163 @@
             android:orientation="vertical"
             android:paddingBottom="8dp">
 
-            <!-- Python Modules & 100% RAM Runtime Card -->
+            <!-- Appearance (White & Black) Card -->
             <LinearLayout
+                android:id="@+id/cardTheme"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
-                android:background="@drawable/bg_glass_card"
+                android:background="@drawable/bg_ios_glass_dark"
                 android:orientation="vertical"
                 android:padding="14dp">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="PYTHON MODULES &amp; 100% RAM RUNTIME"
-                    android:textColor="#FBBF24"
-                    android:textSize="11sp"
+                    android:letterSpacing="0.06"
+                    android:tag="label"
+                    android:text="APPEARANCE (WHITE &amp; BLACK)"
+                    android:textColor="#A1A1AA"
+                    android:textSize="10.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvThemeStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp"
+                    android:tag="title"
+                    android:text="Active Theme: Black &amp; White (OLED)"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnToggleTheme"
+                    android:layout_width="match_parent"
+                    android:layout_height="38dp"
+                    android:layout_marginTop="10dp"
+                    android:backgroundTint="#FFFFFF"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="Switch to White Theme"
+                    android:textAllCaps="false"
+                    android:textColor="#000000"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    app:cornerRadius="19dp" />
+            </LinearLayout>
+
+            <!-- Storage & File Access Card -->
+            <LinearLayout
+                android:id="@+id/cardStorage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/bg_ios_glass_dark"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.06"
+                    android:tag="label"
+                    android:text="STORAGE &amp; FILE ACCESS"
+                    android:textColor="#A1A1AA"
+                    android:textSize="10.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvStorageStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp"
+                    android:text="Checking All Files Access..."
+                    android:textColor="#E4E4E7"
+                    android:textSize="12sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/btnGrantStorage"
+                        android:layout_width="0dp"
+                        android:layout_height="38dp"
+                        android:layout_marginEnd="5dp"
+                        android:layout_weight="1"
+                        android:backgroundTint="#FFFFFF"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="Grant Storage"
+                        android:textAllCaps="false"
+                        android:textColor="#000000"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="19dp" />
+
+                    <Button
+                        android:id="@+id/btnBrowseFiles"
+                        android:layout_width="0dp"
+                        android:layout_height="38dp"
+                        android:layout_marginStart="5dp"
+                        android:layout_weight="1"
+                        android:backgroundTint="#1F1F24"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="File Manager"
+                        android:textAllCaps="false"
+                        android:textColor="#FFFFFF"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="19dp" />
+                </LinearLayout>
+
+                <Button
+                    android:id="@+id/btnBackupAccounts"
+                    android:layout_width="match_parent"
+                    android:layout_height="36dp"
+                    android:layout_marginTop="8dp"
+                    android:backgroundTint="#1F1F24"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="Backup accounts.json -> /sdcard/Download"
+                    android:textAllCaps="false"
+                    android:textColor="#D4D4D8"
+                    android:textSize="11.5sp"
+                    app:cornerRadius="18dp" />
+            </LinearLayout>
+
+            <!-- Python Modules & RAM Runtime Card -->
+            <LinearLayout
+                android:id="@+id/cardModules"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/bg_ios_glass_dark"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.06"
+                    android:tag="label"
+                    android:text="PYTHON MODULES &amp; RUNTIME"
+                    android:textColor="#A1A1AA"
+                    android:textSize="10.5sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Offline Encrypted Runtime (Zero VPS Timeout)"
-                    android:textColor="#F8FAFC"
+                    android:tag="title"
+                    android:text="Offline Encrypted Runtime"
+                    android:textColor="#FFFFFF"
                     android:textSize="14sp"
                     android:textStyle="bold" />
 
@@ -649,42 +981,45 @@
                     android:orientation="horizontal">
 
                     <LinearLayout
+                        android:id="@+id/tileMod1"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="4dp"
                         android:layout_weight="1"
-                        android:background="@drawable/bg_input"
+                        android:background="@drawable/bg_ios_pill_dark"
                         android:gravity="center"
                         android:orientation="vertical"
                         android:padding="8dp">
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="pycryptodome" android:textColor="#E2E8F0" android:textSize="10sp" android:textStyle="bold" />
-                        <TextView android:id="@+id/tvModCrypto" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Installed" android:textColor="#10B981" android:textSize="10sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="title" android:text="pycryptodome" android:textColor="#FFFFFF" android:textSize="10sp" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvModCrypto" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="sub" android:text="Installed" android:textColor="#D4D4D8" android:textSize="10sp" />
                     </LinearLayout>
 
                     <LinearLayout
+                        android:id="@+id/tileMod2"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginHorizontal="4dp"
                         android:layout_weight="1"
-                        android:background="@drawable/bg_input"
+                        android:background="@drawable/bg_ios_pill_dark"
                         android:gravity="center"
                         android:orientation="vertical"
                         android:padding="8dp">
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="requests" android:textColor="#E2E8F0" android:textSize="10sp" android:textStyle="bold" />
-                        <TextView android:id="@+id/tvModRequests" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Installed" android:textColor="#10B981" android:textSize="10sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="title" android:text="requests" android:textColor="#FFFFFF" android:textSize="10sp" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvModRequests" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="sub" android:text="Installed" android:textColor="#D4D4D8" android:textSize="10sp" />
                     </LinearLayout>
 
                     <LinearLayout
+                        android:id="@+id/tileMod3"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="4dp"
                         android:layout_weight="1"
-                        android:background="@drawable/bg_input"
+                        android:background="@drawable/bg_ios_pill_dark"
                         android:gravity="center"
                         android:orientation="vertical"
                         android:padding="8dp">
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="httpx" android:textColor="#E2E8F0" android:textSize="10sp" android:textStyle="bold" />
-                        <TextView android:id="@+id/tvModHttpx" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Installed" android:textColor="#10B981" android:textSize="10sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="title" android:text="httpx" android:textColor="#FFFFFF" android:textSize="10sp" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvModHttpx" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="sub" android:text="Installed" android:textColor="#D4D4D8" android:textSize="10sp" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -695,42 +1030,45 @@
                     android:orientation="horizontal">
 
                     <LinearLayout
+                        android:id="@+id/tileMod4"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="4dp"
                         android:layout_weight="1"
-                        android:background="@drawable/bg_input"
+                        android:background="@drawable/bg_ios_pill_dark"
                         android:gravity="center"
                         android:orientation="vertical"
                         android:padding="8dp">
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="urllib3" android:textColor="#E2E8F0" android:textSize="10sp" android:textStyle="bold" />
-                        <TextView android:id="@+id/tvModUrllib3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Installed" android:textColor="#10B981" android:textSize="10sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="title" android:text="urllib3" android:textColor="#FFFFFF" android:textSize="10sp" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvModUrllib3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="sub" android:text="Installed" android:textColor="#D4D4D8" android:textSize="10sp" />
                     </LinearLayout>
 
                     <LinearLayout
+                        android:id="@+id/tileMod5"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginHorizontal="4dp"
                         android:layout_weight="1"
-                        android:background="@drawable/bg_input"
+                        android:background="@drawable/bg_ios_pill_dark"
                         android:gravity="center"
                         android:orientation="vertical"
                         android:padding="8dp">
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="protobuf" android:textColor="#E2E8F0" android:textSize="10sp" android:textStyle="bold" />
-                        <TextView android:id="@+id/tvModProtobuf" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Installed" android:textColor="#10B981" android:textSize="10sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="title" android:text="protobuf" android:textColor="#FFFFFF" android:textSize="10sp" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvModProtobuf" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="sub" android:text="Installed" android:textColor="#D4D4D8" android:textSize="10sp" />
                     </LinearLayout>
 
                     <LinearLayout
+                        android:id="@+id/tileMod6"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="4dp"
                         android:layout_weight="1"
-                        android:background="@drawable/bg_input"
+                        android:background="@drawable/bg_ios_pill_dark"
                         android:gravity="center"
                         android:orientation="vertical"
                         android:padding="8dp">
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="aiohttp" android:textColor="#E2E8F0" android:textSize="10sp" android:textStyle="bold" />
-                        <TextView android:id="@+id/tvModAiohttp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Installed" android:textColor="#10B981" android:textSize="10sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="title" android:text="aiohttp" android:textColor="#FFFFFF" android:textSize="10sp" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvModAiohttp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="sub" android:text="Installed" android:textColor="#D4D4D8" android:textSize="10sp" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -741,48 +1079,53 @@
                     android:orientation="horizontal">
 
                     <LinearLayout
+                        android:id="@+id/tileMod7"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="4dp"
                         android:layout_weight="1"
-                        android:background="@drawable/bg_input"
+                        android:background="@drawable/bg_ios_pill_dark"
                         android:gravity="center"
                         android:orientation="vertical"
                         android:padding="8dp">
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="play-scraper" android:textColor="#E2E8F0" android:textSize="10sp" android:textStyle="bold" />
-                        <TextView android:id="@+id/tvModScraper" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Installed" android:textColor="#10B981" android:textSize="10sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="title" android:text="play-scraper" android:textColor="#FFFFFF" android:textSize="10sp" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvModScraper" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="sub" android:text="Installed" android:textColor="#D4D4D8" android:textSize="10sp" />
                     </LinearLayout>
 
                     <LinearLayout
+                        android:id="@+id/tileMod8"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="4dp"
                         android:layout_weight="2"
-                        android:background="@drawable/bg_glass_emerald"
+                        android:background="@drawable/bg_ios_pill_dark"
                         android:gravity="center"
                         android:orientation="vertical"
                         android:padding="8dp">
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Rauf Glory (100% RAM)" android:textColor="#F8FAFC" android:textSize="11sp" android:textStyle="bold" />
-                        <TextView android:id="@+id/tvModRamEngine" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="AES-256 Loaded ✓" android:textColor="#6EE7B7" android:textSize="10sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="title" android:text="Rauf Glory (100% RAM)" android:textColor="#FFFFFF" android:textSize="11sp" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvModRamEngine" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="sub" android:text="AES-256 Loaded ✓" android:textColor="#D4D4D8" android:textSize="10sp" />
                     </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Background Persistence & Xiaomi/MIUI Guide -->
+            <!-- Background Protection & MIUI Card -->
             <LinearLayout
+                android:id="@+id/cardBackground"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
-                android:background="@drawable/bg_glass_card"
+                android:background="@drawable/bg_ios_glass_dark"
                 android:orientation="vertical"
                 android:padding="14dp">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="BACKGROUND PROTECTION &amp; MIUI GUIDE"
-                    android:textColor="#10B981"
-                    android:textSize="11sp"
+                    android:letterSpacing="0.06"
+                    android:tag="label"
+                    android:text="BACKGROUND PROTECTION &amp; MIUI"
+                    android:textColor="#A1A1AA"
+                    android:textSize="10.5sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -791,7 +1134,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:text="Battery Optimization: Checking..."
-                    android:textColor="#E2E8F0"
+                    android:textColor="#E4E4E7"
                     android:textSize="12sp" />
 
                 <LinearLayout
@@ -804,53 +1147,68 @@
                         android:id="@+id/btnBatteryIgnore"
                         android:layout_width="0dp"
                         android:layout_height="38dp"
-                        android:layout_marginEnd="6dp"
+                        android:layout_marginEnd="5dp"
                         android:layout_weight="1"
-                        android:backgroundTint="#10B981"
+                        android:backgroundTint="#FFFFFF"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         android:text="Unrestrict Battery"
-                        android:textColor="#070B10"
+                        android:textAllCaps="false"
+                        android:textColor="#000000"
                         android:textSize="11sp"
-                        android:textStyle="bold" />
+                        android:textStyle="bold"
+                        app:cornerRadius="19dp" />
 
                     <Button
                         android:id="@+id/btnMiuiAutostart"
                         android:layout_width="0dp"
                         android:layout_height="38dp"
-                        android:layout_marginStart="6dp"
+                        android:layout_marginStart="5dp"
                         android:layout_weight="1"
-                        android:backgroundTint="#1E293B"
+                        android:backgroundTint="#1F1F24"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         android:text="MIUI Autostart"
-                        android:textColor="#38BDF8"
+                        android:textAllCaps="false"
+                        android:textColor="#FFFFFF"
                         android:textSize="11sp"
-                        android:textStyle="bold" />
+                        android:textStyle="bold"
+                        app:cornerRadius="19dp" />
                 </LinearLayout>
 
                 <Button
                     android:id="@+id/btnBgTutorial"
                     android:layout_width="match_parent"
-                    android:layout_height="38dp"
+                    android:layout_height="36dp"
                     android:layout_marginTop="8dp"
-                    android:backgroundTint="#1E293B"
-                    android:text="Tutorial: Lock App in Recents (Never Stop)"
-                    android:textColor="#FBBF24"
-                    android:textSize="12sp" />
+                    android:backgroundTint="#1F1F24"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="Guide: Lock App in Recents (Never Stop)"
+                    android:textAllCaps="false"
+                    android:textColor="#D4D4D8"
+                    android:textSize="11.5sp"
+                    app:cornerRadius="18dp" />
             </LinearLayout>
 
-            <!-- Custom Script & File Installer Card -->
+            <!-- Custom Script & File Runner Card -->
             <LinearLayout
+                android:id="@+id/cardScripts"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
-                android:background="@drawable/bg_glass_card"
+                android:background="@drawable/bg_ios_glass_dark"
                 android:orientation="vertical"
                 android:padding="14dp">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="CUSTOM SCRIPT &amp; FILE RUNNER"
-                    android:textColor="#38BDF8"
-                    android:textSize="11sp"
+                    android:letterSpacing="0.06"
+                    android:tag="label"
+                    android:text="CUSTOM SCRIPT &amp; PACKAGE RUNNER"
+                    android:textColor="#A1A1AA"
+                    android:textSize="10.5sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -859,8 +1217,9 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:fontFamily="monospace"
+                    android:tag="title"
                     android:text="Active Engine: Built-in 100% RAM (Encrypted)"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#FFFFFF"
                     android:textSize="12sp" />
 
                 <LinearLayout
@@ -872,25 +1231,33 @@
                     <Button
                         android:id="@+id/btnImportFile"
                         android:layout_width="0dp"
-                        android:layout_height="40dp"
-                        android:layout_marginEnd="6dp"
+                        android:layout_height="38dp"
+                        android:layout_marginEnd="5dp"
                         android:layout_weight="1"
-                        android:backgroundTint="#10B981"
+                        android:backgroundTint="#FFFFFF"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         android:text="Import .py / .zip"
-                        android:textColor="#070B10"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                        android:textAllCaps="false"
+                        android:textColor="#000000"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="19dp" />
 
                     <Button
                         android:id="@+id/btnSelectScript"
                         android:layout_width="0dp"
-                        android:layout_height="40dp"
-                        android:layout_marginStart="6dp"
+                        android:layout_height="38dp"
+                        android:layout_marginStart="5dp"
                         android:layout_weight="1"
-                        android:backgroundTint="#1E293B"
+                        android:backgroundTint="#1F1F24"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         android:text="Choose Script"
-                        android:textColor="#F8FAFC"
-                        android:textSize="12sp" />
+                        android:textAllCaps="false"
+                        android:textColor="#FFFFFF"
+                        android:textSize="11.5sp"
+                        app:cornerRadius="19dp" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -906,51 +1273,62 @@
                         android:layout_height="40dp"
                         android:layout_marginEnd="8dp"
                         android:layout_weight="1"
-                        android:background="@drawable/bg_input"
+                        android:background="@drawable/bg_ios_input_dark"
                         android:hint="Install Python package (e.g. rich)"
-                        android:paddingHorizontal="10dp"
+                        android:paddingHorizontal="12dp"
                         android:singleLine="true"
-                        android:textColor="#F8FAFC"
-                        android:textColorHint="#64748B"
+                        android:textColor="#FFFFFF"
+                        android:textColorHint="#A1A1AA"
                         android:textSize="12sp" />
 
                     <Button
                         android:id="@+id/btnPipInstall"
                         android:layout_width="wrap_content"
                         android:layout_height="40dp"
-                        android:backgroundTint="#38BDF8"
+                        android:backgroundTint="#FFFFFF"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         android:text="Install"
-                        android:textColor="#070B10"
+                        android:textAllCaps="false"
+                        android:textColor="#000000"
                         android:textSize="12sp"
-                        android:textStyle="bold" />
+                        android:textStyle="bold"
+                        app:cornerRadius="18dp" />
                 </LinearLayout>
 
                 <Button
                     android:id="@+id/btnResetDefault"
                     android:layout_width="match_parent"
-                    android:layout_height="38dp"
+                    android:layout_height="36dp"
                     android:layout_marginTop="10dp"
-                    android:backgroundTint="#1E293B"
+                    android:backgroundTint="#2A1215"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="Switch Back to Built-in 100% RAM Engine"
-                    android:textColor="#F87171"
-                    android:textSize="12sp" />
+                    android:textAllCaps="false"
+                    android:textColor="#FCA5A5"
+                    android:textSize="11.5sp"
+                    app:cornerRadius="18dp" />
             </LinearLayout>
 
             <!-- Auto Update Card -->
             <LinearLayout
+                android:id="@+id/cardUpdates"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
-                android:background="@drawable/bg_glass_card"
+                android:background="@drawable/bg_ios_glass_dark"
                 android:orientation="vertical"
                 android:padding="14dp">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:letterSpacing="0.06"
+                    android:tag="label"
                     android:text="APP UPDATES (GITHUB OTA)"
-                    android:textColor="#FBBF24"
-                    android:textSize="11sp"
+                    android:textColor="#A1A1AA"
+                    android:textSize="10.5sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -958,150 +1336,194 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Installed Version: v4.0"
-                    android:textColor="#E2E8F0"
+                    android:tag="title"
+                    android:text="Installed Version: v5.0"
+                    android:textColor="#FFFFFF"
                     android:textSize="13sp" />
 
                 <Button
                     android:id="@+id/btnCheckUpdate"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
+                    android:layout_height="38dp"
                     android:layout_marginTop="10dp"
-                    android:backgroundTint="#FBBF24"
-                    android:text="Check for GitHub Updates"
-                    android:textColor="#070B10"
+                    android:backgroundTint="#FFFFFF"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="Check for Updates"
+                    android:textAllCaps="false"
+                    android:textColor="#000000"
                     android:textSize="12sp"
-                    android:textStyle="bold" />
+                    android:textStyle="bold"
+                    app:cornerRadius="19dp" />
             </LinearLayout>
 
-            <!-- Developer & Telegram Community Card -->
+            <!-- Developer & Community Card -->
             <LinearLayout
+                android:id="@+id/cardDeveloper"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_glass_card"
+                android:background="@drawable/bg_ios_glass_dark"
                 android:orientation="vertical"
                 android:padding="14dp">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:letterSpacing="0.06"
+                    android:tag="label"
                     android:text="DEVELOPER &amp; COMMUNITY"
-                    android:textColor="#10B981"
-                    android:textSize="11sp"
+                    android:textColor="#A1A1AA"
+                    android:textSize="10.5sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
+                    android:tag="title"
                     android:text="Owner: RAUF (@Rauf02)"
-                    android:textColor="#F8FAFC"
+                    android:textColor="#FFFFFF"
                     android:textSize="14sp"
                     android:textStyle="bold" />
 
                 <Button
                     android:id="@+id/btnTgOwner"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
+                    android:layout_height="38dp"
                     android:layout_marginTop="10dp"
-                    android:backgroundTint="#1E293B"
+                    android:backgroundTint="#1F1F24"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="Developer Profile: @Rauf02"
-                    android:textColor="#38BDF8"
-                    android:textSize="12sp" />
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    app:cornerRadius="19dp" />
 
                 <Button
                     android:id="@+id/btnTgChannel"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
+                    android:layout_height="38dp"
                     android:layout_marginTop="8dp"
-                    android:backgroundTint="#1E293B"
+                    android:backgroundTint="#1F1F24"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="Official Channel: DEMON EYE SUPPORT (t.me/Next_DYS)"
-                    android:textColor="#10B981"
-                    android:textSize="12sp" />
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    app:cornerRadius="19dp" />
 
                 <Button
                     android:id="@+id/btnTgGroup"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
+                    android:layout_height="38dp"
                     android:layout_marginTop="8dp"
-                    android:backgroundTint="#1E293B"
+                    android:backgroundTint="#1F1F24"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="Chat Group: t.me/raufxlucifer"
-                    android:textColor="#C084FC"
-                    android:textSize="12sp" />
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    app:cornerRadius="19dp" />
 
                 <Button
                     android:id="@+id/btnTgAi"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
+                    android:layout_height="38dp"
                     android:layout_marginTop="8dp"
-                    android:backgroundTint="#1E293B"
+                    android:backgroundTint="#1F1F24"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="Channel: Build With AI (t.me/buildwithrauf)"
-                    android:textColor="#FBBF24"
-                    android:textSize="12sp" />
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    app:cornerRadius="19dp" />
             </LinearLayout>
         </LinearLayout>
     </ScrollView>
 
-    <!-- Bottom Liquid Glass Navigation Bar (4 Tabs) -->
+    <!-- Bottom Floating Glass Capsule Dock (4 Tabs) -->
     <LinearLayout
+        android:id="@+id/bottomDock"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_margin="10dp"
-        android:background="@drawable/bg_glass_card"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="10dp"
+        android:background="@drawable/bg_ios_glass_elevated_dark"
         android:orientation="horizontal"
-        android:padding="4dp">
+        android:padding="5dp">
 
         <Button
             android:id="@+id/btnTabHome"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
             android:layout_marginEnd="2dp"
             android:layout_weight="1"
-            android:backgroundTint="#1E293B"
+            android:backgroundTint="#FFFFFF"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
             android:padding="0dp"
             android:text="Home"
-            android:textColor="#10B981"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:textAllCaps="false"
+            android:textColor="#000000"
+            android:textSize="11.5sp"
+            android:textStyle="bold"
+            app:cornerRadius="19dp" />
 
         <Button
             android:id="@+id/btnTabTerminal"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
             android:layout_marginHorizontal="2dp"
             android:layout_weight="1"
             android:backgroundTint="#00000000"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
             android:padding="0dp"
             android:text="Terminal"
-            android:textColor="#94A3B8"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:textAllCaps="false"
+            android:textColor="#A1A1AA"
+            android:textSize="11.5sp"
+            android:textStyle="bold"
+            app:cornerRadius="19dp" />
 
         <Button
             android:id="@+id/btnTabDashboard"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
             android:layout_marginHorizontal="2dp"
             android:layout_weight="1"
             android:backgroundTint="#00000000"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
             android:padding="0dp"
             android:text="Web UI"
-            android:textColor="#94A3B8"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:textAllCaps="false"
+            android:textColor="#A1A1AA"
+            android:textSize="11.5sp"
+            android:textStyle="bold"
+            app:cornerRadius="19dp" />
 
         <Button
             android:id="@+id/btnTabSettings"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
             android:layout_marginStart="2dp"
             android:layout_weight="1"
             android:backgroundTint="#00000000"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
             android:padding="0dp"
             android:text="Settings"
-            android:textColor="#94A3B8"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:textAllCaps="false"
+            android:textColor="#A1A1AA"
+            android:textSize="11.5sp"
+            android:textStyle="bold"
+            app:cornerRadius="19dp" />
     </LinearLayout>
 
 </LinearLayout>

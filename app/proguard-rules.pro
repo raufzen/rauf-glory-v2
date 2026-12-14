@@ -1,4 +1,5 @@
 -keep class com.chaquo.python.** { *; }
 -keep interface com.rauf.gloryv2.BotService$RunnerCallback { *; }
+-keep class com.rauf.gloryv2.BotService$BaseCallback { *; }
 -keep class * implements com.rauf.gloryv2.BotService$RunnerCallback { *; }
 -dontwarn com.chaquo.python.**

@@ -1,7 +1,7 @@
 {
-  "update_version_code": 6,
-  "update_version_name": "4.1",
+  "update_version_code": 7,
+  "update_version_name": "5.0",
   "update_apk_url": "https://github.com/raufzen/rauf-glory-v2/releases/latest/download/Rauf_Glory_V2.apk",
   "force_update": false,
-  "update_changelog": "• Zero-Hang UI Overhaul: debounced background ANSI log rendering + line cache\n• Offloaded Chaquopy JNI calls (Send/1-4/Stop) off UI thread (zero GIL freeze)\n• Fixed _mini_typing / progress log floods & clean Stop/Restart socket release\n• Added 1-tap Copy Logs button + WebView timer auto-pause + lighter header logo"
+  "update_changelog": "• Monochrome White & Black iOS-style frosted UI + Dark/Light switch\n• All Files Access (/sdcard) + built-in Storage & Workspace File Manager\n• Full Termux-style Terminal (cd, ls, pip, pkg, git clone, curl, wget, unzip)\n• Auto-import & run: paste python /sdcard/... commands directly\n• Live RAM telemetry, terminal scroll pause, & 1-tap accounts backup"
 }
