@@ -413,6 +413,21 @@
                         app:cornerRadius="19dp" />
                 </LinearLayout>
 
+                <Button
+                    android:id="@+id/btnHomeFloating"
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    android:layout_marginTop="8dp"
+                    android:backgroundTint="#0369A1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="🪟 Open Floating Window (Terminal &amp; Stats)"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    app:cornerRadius="19dp" />
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

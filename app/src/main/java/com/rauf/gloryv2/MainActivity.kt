@@ -401,6 +401,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnHomeTutorial).setOnClickListener {
             showTutorialDialog()
         }
+        findViewById<Button>(R.id.btnHomeFloating).setOnClickListener {
+            toggleFloatingWindow()
+        }
         handler.postDelayed({ maybeShowTutorial() }, 900L)
         findViewById<TextView>(R.id.tvOpenTerminalLink).setOnClickListener {
             showTab(1)
@@ -1236,6 +1239,31 @@ class MainActivity : AppCompatActivity() {
             lastRenderedLogVersion = -1L
             scheduleLogRender(immediate = true)
         }
+    }
+
+    private fun toggleFloatingWindow() {
+        if (FloatingWindowService.isActive) {
+            stopService(Intent(this, FloatingWindowService::class.java))
+            Toast.makeText(this, "Floating Window closed", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+            AlertDialog.Builder(this)
+                .setTitle("Floating Window Permission")
+                .setMessage("Allow 'Display over other apps' so Rauf Glory Pro can float over Free Fire and other apps with live Terminal & Stats.")
+                .setPositiveButton("Allow Now") { _, _ ->
+                    val intent = Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
+                    startActivity(intent)
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+            return
+        }
+        startService(Intent(this, FloatingWindowService::class.java))
+        Toast.makeText(this, "Floating Window enabled! Tap bubble to expand.", Toast.LENGTH_SHORT).show()
     }
 
     private fun confirmRestartAndResetApp() {
