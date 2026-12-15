@@ -395,6 +395,13 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnHomeFiles).setOnClickListener {
             openFileExplorer()
         }
+        findViewById<Button>(R.id.btnHomeRestartApp).setOnClickListener {
+            confirmRestartAndResetApp()
+        }
+        findViewById<Button>(R.id.btnHomeTutorial).setOnClickListener {
+            showTutorialDialog()
+        }
+        handler.postDelayed({ maybeShowTutorial() }, 900L)
         findViewById<TextView>(R.id.tvOpenTerminalLink).setOnClickListener {
             showTab(1)
         }
@@ -723,14 +730,26 @@ class MainActivity : AppCompatActivity() {
         statsExecutor.execute {
             try {
                 val conn = (URL("http://127.0.0.1:20000/api/stats").openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 500
-                    readTimeout = 800
+                    connectTimeout = 1500
+                    readTimeout = 2000
                 }
                 if (conn.responseCode == 200) {
                     val body = conn.inputStream.bufferedReader().readText()
                     conn.disconnect()
                     val j = JSONObject(body)
-                    val glory = j.optInt("total_glory", 0)
+                    var glory = j.optInt("total_glory", 0)
+                    val clansObj = j.optJSONObject("clans")
+                    if (clansObj != null) {
+                        var clanGained = 0
+                        val keys = clansObj.keys()
+                        while (keys.hasNext()) {
+                            val c = clansObj.optJSONObject(keys.next())
+                            if (c != null) {
+                                clanGained += maxOf(c.optInt("total_gained", 0), c.optInt("weekly_gained", 0))
+                            }
+                        }
+                        if (clanGained > glory) glory = clanGained
+                    }
                     val matches = j.optInt("total_matches", 0)
                     val active = j.optInt("total_active_matches", 0)
                     val started = j.optInt("total_matches_started", 0)
@@ -1217,6 +1236,70 @@ class MainActivity : AppCompatActivity() {
             lastRenderedLogVersion = -1L
             scheduleLogRender(immediate = true)
         }
+    }
+
+    private fun confirmRestartAndResetApp() {
+        AlertDialog.Builder(this)
+            .setTitle("Restart App & Reset Bots?")
+            .setMessage("This will stop all active bots, clear temporary bot/guild/team session files, and restart Rauf Glory Pro cleanly.")
+            .setPositiveButton("Restart Now") { _, _ ->
+                BotService.userStoppedExplicitly = true
+                startService(Intent(this, BotService::class.java).setAction(BotService.ACTION_STOP))
+                Thread {
+                    val dirs = listOf(File(filesDir, "bot_data"), File(filesDir, "bot_data/tom_v2"))
+                    val filesToClear = listOf("accounts.json", "token_cache.json", "clan_state.json", "glory.json")
+                    for (d in dirs) {
+                        for (fn in filesToClear) {
+                            runCatching { File(d, fn).delete() }
+                        }
+                        runCatching { File(d, "teams").deleteRecursively() }
+                    }
+                    Thread.sleep(350)
+                    runOnUiThread {
+                        val i = Intent(this, SplashActivity::class.java).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                        }
+                        startActivity(i)
+                        finishAffinity()
+                    }
+                }.start()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun maybeShowTutorial() {
+        val prefs = getSharedPreferences("rauf_prefs", MODE_PRIVATE)
+        if (!prefs.getBoolean("tutorial_v59_seen", false)) {
+            prefs.edit().putBoolean("tutorial_v59_seen", true).apply()
+            showTutorialDialog()
+        }
+    }
+
+    private fun showTutorialDialog() {
+        val msg = """
+            1. Choose Engine (Settings):
+               • V1 (BR Rank Pro) or V2 (Guild Web Dashboard).
+            
+            2. Start Engine & Open Web UI:
+               • Tap Start Engine on Home, then open the Web UI tab (127.0.0.1:20000).
+            
+            3. Select Country & 1–10 Bots:
+               • Pick from 20 Server Countries (IND, BD, BR, TR, MX, etc.).
+               • Enter your Guild ID and select 1 to 10 bots.
+            
+            4. Live Dashboard & Anti-Ban:
+               • Home cards update live every 2s (Glory, Online Bots, Matches).
+               • Safe 2-match concurrency cap keeps bots running toward 10,000+ glory.
+            
+            5. Full Restart & Reset:
+               • Use 'Restart & Reset Bots' on Home anytime to wipe active sessions and restart fresh.
+        """.trimIndent()
+        AlertDialog.Builder(this)
+            .setTitle("📖 How to Use Rauf Glory Pro")
+            .setMessage(msg)
+            .setPositiveButton("Got It!", null)
+            .show()
     }
 
     private fun updateStatusUi(running: Boolean, force: Boolean = false) {
