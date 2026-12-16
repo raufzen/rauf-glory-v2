@@ -12,8 +12,8 @@ android {
         applicationId = "com.rauf.gloryv2"
         minSdk = 24
         targetSdk = 34
-        versionCode = 25
-        versionName = "6.8"
+        versionCode = 26
+        versionName = "6.9"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
