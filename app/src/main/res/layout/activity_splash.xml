@@ -62,7 +62,7 @@
         android:layout_alignParentBottom="true"
         android:layout_centerHorizontal="true"
         android:layout_marginBottom="30dp"
-        android:text="Rauf Glory Pro v6.4 · OB56 Ready"
+        android:text="Rauf Glory Pro v6.5 · OB56 Ready"
         android:textColor="#94A3B8"
         android:textSize="11sp" />
 </RelativeLayout>
