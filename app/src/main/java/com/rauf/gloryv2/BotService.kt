@@ -498,11 +498,11 @@ class BotService : Service() {
                     }
                 }
                 val engineVer = getEngineVersion(applicationContext)
-                val isV2 = (engineVer == ENGINE_V2)
-                val dataDir = if (isV2) File(filesDir, "bot_data/tom_v2") else File(filesDir, "bot_data")
-                val assetsZip = if (isV2) "tom_assets.zip" else "bot_assets.zip"
-                val rgxName = if (isV2) "tom_core.rgx" else "bot_core.rgx"
-                val label = if (isV2) "V2 (Guild Web)" else "V1 (BR Rank Pro)"
+                val isV2 = false
+                val dataDir = File(filesDir, "bot_data")
+                val assetsZip = "bot_assets.zip"
+                val rgxName = "bot_core.rgx"
+                val label = "OB56 · Rauf Glory Pro"
 
                 appendLog("\u001B[38;5;45m[*] Preparing Rauf Glory Pro [$label]...\u001B[0m")
                 extractRuntimeAssets(dataDir, assetsZip)

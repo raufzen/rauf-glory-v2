@@ -873,6 +873,7 @@
                 android:id="@+id/cardEngineVersion"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:visibility="gone"
                 android:layout_marginBottom="10dp"
                 android:background="@drawable/bg_ios_glass_dark"
                 android:orientation="vertical"
