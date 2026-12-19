@@ -1,7 +1,7 @@
 {
-  "update_version_code": 30,
-  "update_version_name": "8.0",
+  "update_version_code": 31,
+  "update_version_name": "8.1",
   "update_apk_url": "https://github.com/raufzen/rauf-glory-v2/releases/latest/download/Rauf_Glory_V2.apk",
   "force_update": false,
-  "update_changelog": "• RAUF BR RANK GLORY (PK) engine bundled as compiled .pyc inside an AES-256 + HMAC encrypted RGX bundle\n• Full RAUF web dashboard (admin + user panel) with PK default region\n• Guild Glory engine with RAUFZEN account factory\n• GitHub update checker (Settings -> Check Update)"
+  "update_changelog": "• Coupon redeem fix: codes with spaces / lowercase / invisible characters ab match hote hain\n• Update ke baad purane users, coupons aur site settings bhi preserve hote hain\n• RAUF BR RANK GLORY (PK) engine: compiled .pyc + AES-256 + HMAC encrypted RGX bundle\n• Web dashboard (admin + user panel), default region PK, RAUFZEN account factory"
 }

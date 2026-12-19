@@ -385,7 +385,7 @@ class BotService : Service() {
         if (!dataSub.exists()) dataSub.mkdirs()
         for (fn in listOf(
             "accounts.json", "token_cache.json", "clan_state.json", "clan_history.json",
-            "glory.json", "devices.json"
+            "glory.json", "devices.json", "users.json", "coupons.json", "site.json"
         )) {
             val old = File(dataDir, fn)
             if (old.isFile && !File(dataSub, fn).exists()) {
