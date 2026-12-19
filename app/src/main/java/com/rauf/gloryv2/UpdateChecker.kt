@@ -109,7 +109,7 @@ object UpdateChecker {
         tvBadge.text = if (force) "REQUIRED UPDATE" else "UPDATE AVAILABLE"
         tvVersion.text = "v$remoteName"
         tvTitle.text = if (force) "Update Required" else "New Update Ready"
-        tvSubtitle.text = "Rauf Glory Pro v$remoteName is ready to install"
+        tvSubtitle.text = "RAUF BR RANK GLORY v$remoteName is ready to install"
         tvChangelog.text = changelog
 
         if (force) {
@@ -124,7 +124,7 @@ object UpdateChecker {
             ) {
                 Toast.makeText(
                     activity,
-                    "Allow 'Install unknown apps' for Rauf Glory Pro, then retry.",
+                    "Allow 'Install unknown apps' for RAUF BR RANK GLORY, then retry.",
                     Toast.LENGTH_LONG
                 ).show()
                 val intent = Intent(

@@ -562,7 +562,7 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "No logs to copy", Toast.LENGTH_SHORT).show()
             } else {
                 val cm = getSystemService(ClipboardManager::class.java)
-                cm.setPrimaryClip(ClipData.newPlainText("Rauf Glory Logs", plain))
+                cm.setPrimaryClip(ClipData.newPlainText("RAUF Glory Logs", plain))
                 Toast.makeText(this, "Logs copied to clipboard", Toast.LENGTH_SHORT).show()
             }
         }
@@ -662,9 +662,9 @@ class MainActivity : AppCompatActivity() {
         val btnV1 = findViewById<Button>(R.id.btnEngineV1)
         val btnV2 = findViewById<Button>(R.id.btnEngineV2)
         tv.text = if (isV2) {
-            "Active Engine: V2 · Guild Web Dashboard (Up to 15,000 Glory)"
+            "Active Engine: Web Dashboard (Guild Glory · PK)"
         } else {
-            "Active Engine: V1 · BR Rank Pro (Up to 10,000 Glory)"
+            "Active Engine: Web Dashboard (Guild Glory · PK)"
         }
         if (isV2) {
             ThemeManager.styleSecondaryButton(btnV1, dark)
@@ -681,7 +681,7 @@ class MainActivity : AppCompatActivity() {
             requestStoragePermission()
             return
         }
-        val src = File(filesDir, "bot_data/accounts.json")
+        val src = File(filesDir, "bot_data/data/accounts.json")
         if (!src.exists()) {
             Toast.makeText(this, "accounts.json not found yet", Toast.LENGTH_SHORT).show()
             return
@@ -877,7 +877,7 @@ class MainActivity : AppCompatActivity() {
             .sorted()
             .toList()
 
-        val labels = mutableListOf("Built-in Rauf Glory Pro (100% RAM)")
+        val labels = mutableListOf("Built-in RAUF BR RANK GLORY (Encrypted · PK)")
         val values = mutableListOf(BotService.BUILTIN_RAM_ENTRY)
         for (s in customScripts) {
             labels.add(s)
@@ -951,17 +951,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun showBackgroundTutorial() {
         val msg = """
-            To keep Rauf Glory Pro running 24/7 in background (even when minimized or after Clear All Apps on Xiaomi/Redmi/Android):
+            To keep RAUF BR RANK GLORY running 24/7 in background (even when minimized or after Clear All Apps on Xiaomi/Redmi/Android):
 
             1. UNRESTRICTED BATTERY
                Tap 'Unrestrict Battery' -> Select 'No restrictions'.
 
             2. ENABLE AUTOSTART (Xiaomi / MIUI / HyperOS)
-               Tap 'MIUI Autostart' -> Turn ON Autostart for Rauf Glory Pro.
+               Tap 'MIUI Autostart' -> Turn ON Autostart for RAUF BR RANK GLORY.
 
             3. LOCK APP IN RECENTS (Important!)
                • Open Recent Apps (square/swipe up)
-               • Long-press 'Rauf Glory Pro' card
+               • Long-press 'RAUF BR RANK GLORY' card
                • Tap the Lock (🔒) icon
                Now 'Clear All Apps' will NEVER close your bot!
         """.trimIndent()
@@ -1250,7 +1250,7 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
             AlertDialog.Builder(this)
                 .setTitle("Floating Window Permission")
-                .setMessage("Allow 'Display over other apps' so Rauf Glory Pro can float over Free Fire and other apps with live Terminal & Stats.")
+                .setMessage("Allow 'Display over other apps' so RAUF BR RANK GLORY can float over Free Fire and other apps with live Terminal & Stats.")
                 .setPositiveButton("Allow Now") { _, _ ->
                     val intent = Intent(
                         Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -1269,12 +1269,12 @@ class MainActivity : AppCompatActivity() {
     private fun confirmRestartAndResetApp() {
         AlertDialog.Builder(this)
             .setTitle("Restart App & Reset Bots?")
-            .setMessage("This will stop all active bots, clear temporary bot/guild/team session files, and restart Rauf Glory Pro cleanly.")
+            .setMessage("This will stop all active bots, clear temporary bot/guild/team session files, and restart RAUF BR RANK GLORY cleanly.")
             .setPositiveButton("Restart Now") { _, _ ->
                 BotService.userStoppedExplicitly = true
                 startService(Intent(this, BotService::class.java).setAction(BotService.ACTION_STOP))
                 Thread {
-                    val dirs = listOf(File(filesDir, "bot_data"), File(filesDir, "bot_data/tom_v2"))
+                    val dirs = listOf(File(filesDir, "bot_data"), File(filesDir, "bot_data/data"))
                     val filesToClear = listOf("accounts.json", "token_cache.json", "clan_state.json", "glory.json")
                     for (d in dirs) {
                         for (fn in filesToClear) {
@@ -1306,25 +1306,30 @@ class MainActivity : AppCompatActivity() {
 
     private fun showTutorialDialog() {
         val msg = """
-            1. Choose Engine (Settings):
-               • V1 (BR Rank Pro) or V2 (Guild Web Dashboard).
-            
-            2. Start Engine & Open Web UI:
-               • Tap Start Engine on Home, then open the Web UI tab (127.0.0.1:20000).
-            
-            3. Select Country & 1–10 Bots:
-               • Pick from 20 Server Countries (IND, BD, BR, TR, MX, etc.).
-               • Enter your Guild ID and select 1 to 10 bots.
-            
-            4. Live Dashboard & Anti-Ban:
-               • Home cards update live every 2s (Glory, Online Bots, Matches).
-               • Safe 2-match concurrency cap keeps bots running toward 10,000+ glory.
-            
-            5. Full Restart & Reset:
-               • Use 'Restart & Reset Bots' on Home anytime to wipe active sessions and restart fresh.
+            1. RAUF BR RANK GLORY (Pakistan server default)
+               • Engine phone par local chalta hai (encrypted, no visible source).
+               • Server region default: PK — Pakistan.
+
+            2. Web dashboard:
+               • Home -> Web UI (ya http://127.0.0.1:20000)
+               • Admin login: /admin  (default raufbot / rauf)
+               • Pehle login ke baad Dashboard -> Settings -> Account me password change karo.
+
+            3. Guild setup:
+               • Dashboard me PK region select karo (default PK).
+               • Apni guild ID dalo aur 1–10 bots launch karo.
+               • Accounts RAUFZEN prefix se on-demand generate hote hain.
+
+            4. Region lock:
+               • Garena accounts ko aapke network ke country pe lock karta hai.
+               • PK guild join karne ke liye phone/network Pakistan (ya PK VPN) hona chahiye.
+
+            5. Restart & Reset:
+               • 'Restart & Reset Bots' se sessions wipe hoke fresh start hota hai.
+               • Update: Settings -> Check Update (GitHub release se).
         """.trimIndent()
         AlertDialog.Builder(this)
-            .setTitle("📖 How to Use Rauf Glory Pro")
+            .setTitle("📖 How to Use RAUF BR RANK GLORY")
             .setMessage(msg)
             .setPositiveButton("Got It!", null)
             .show()

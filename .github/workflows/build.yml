@@ -26,6 +26,11 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Inject engine seed (masked)
+        env:
+          RGX_SEED_B64: ${{ secrets.RGX_SEED_B64 }}
+        run: python .github/scripts/inject_seed.py
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v3
         with:

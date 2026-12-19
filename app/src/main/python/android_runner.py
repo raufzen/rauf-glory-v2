@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import builtins
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
@@ -8,6 +9,7 @@ import importlib.metadata
 import importlib.util
 import io
 import json
+import marshal
 import os
 import queue
 import re
@@ -113,9 +115,23 @@ class _CallbackStream:
         return True
 
 
+def _rgx_module_code(entry, fake_file: str):
+    """Decode a module entry: compiled .pyc bytecode (base64) or legacy source text."""
+    if isinstance(entry, dict) and entry.get("pyc"):
+        data = base64.b64decode(entry["pyc"])
+        if len(data) < 16:
+            raise RuntimeError("Compiled engine module is truncated")
+        if data[:4] != importlib.util.MAGIC_NUMBER:
+            raise RuntimeError("Compiled engine was built for a different Python version")
+        return marshal.loads(data[16:])
+    if isinstance(entry, str):
+        return compile(entry, fake_file, "exec")
+    raise RuntimeError("Unsupported engine module format")
+
+
 class _RaufRamLoader(importlib.abc.Loader):
-    def __init__(self, source: str, fake_file: str):
-        self.source = source
+    def __init__(self, entry, fake_file: str):
+        self.entry = entry
         self.fake_file = fake_file
 
     def create_module(self, spec):
@@ -123,7 +139,7 @@ class _RaufRamLoader(importlib.abc.Loader):
 
     def exec_module(self, module):
         module.__file__ = self.fake_file
-        code = compile(self.source, self.fake_file, "exec")
+        code = _rgx_module_code(self.entry, self.fake_file)
         exec(code, module.__dict__)
 
 
@@ -135,10 +151,12 @@ class _RaufRamFinder(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path, target=None):
         if fullname in self.modules:
             fake_file = os.path.join(self.data_dir, *fullname.split(".")) + ".py"
+            is_pkg = any(k.startswith(fullname + ".") for k in self.modules)
             return importlib.util.spec_from_loader(
                 fullname,
                 _RaufRamLoader(self.modules[fullname], fake_file),
                 origin=fake_file,
+                is_package=is_pkg,
             )
         return None
 
@@ -1084,8 +1102,17 @@ def start_ram_bot(rgx_bytes, seed_bytes, data_dir: str, callback):
         stream = _setup_runtime_env(data_dir, callback)
         finder = None
         try:
-            callback.onLog("\033[38;5;45m[*] Decrypting Rauf Glory Pro (100% RAM)...\033[0m")
-            modules = _decrypt_rgx(rgx_bytes, seed_bytes)
+            callback.onLog("\033[38;5;45m[*] Decrypting RAUF BR RANK GLORY (compiled .pyc, 100% RAM)...\033[0m")
+            bundle = _decrypt_rgx(rgx_bytes, seed_bytes)
+            if isinstance(bundle, dict) and "modules" in bundle and isinstance(bundle["modules"], dict):
+                modules = bundle["modules"]
+                fmt = str(bundle.get("format") or "")
+                if fmt and fmt != "RGX-PYC-1":
+                    raise RuntimeError(f"Unsupported engine bundle format: {fmt}")
+            elif isinstance(bundle, dict):
+                modules = bundle
+            else:
+                raise RuntimeError("Invalid decrypted engine payload")
             if "app" not in modules:
                 raise RuntimeError("Encrypted bundle missing entry module")
 
@@ -1096,7 +1123,7 @@ def start_ram_bot(rgx_bytes, seed_bytes, data_dir: str, callback):
             finder = _RaufRamFinder(modules, data_dir)
             sys.meta_path.insert(0, finder)
 
-            callback.onLog("\033[92m[✓] 100% RAM Engine Ready (AES-256 Protected)\033[0m")
+            callback.onLog("\033[92m[✓] 100% RAM Engine Ready (pyc bytecode + AES-256 + HMAC)\033[0m")
             fake_app = os.path.join(data_dir, "app.py")
             sys.argv = [fake_app]
             ns = {
@@ -1104,7 +1131,7 @@ def start_ram_bot(rgx_bytes, seed_bytes, data_dir: str, callback):
                 "__file__": fake_app,
                 "__package__": None,
             }
-            exec(compile(modules["app"], fake_app, "exec"), ns)
+            exec(_rgx_module_code(modules["app"], fake_app), ns)
         except (KeyboardInterrupt, asyncio.CancelledError):
             callback.onLog("\033[93m[!] Bot stopped.\033[0m")
         except Exception:

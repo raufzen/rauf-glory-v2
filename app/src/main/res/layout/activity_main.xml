@@ -49,7 +49,7 @@
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.06"
                 android:tag="title"
-                android:text="RAUF GLORY PRO"
+                android:text="RAUF BR RANK GLORY"
                 android:textColor="#FFFFFF"
                 android:textSize="15sp"
                 android:textStyle="bold" />
@@ -521,7 +521,7 @@
                         android:layout_height="wrap_content"
                         android:fontFamily="monospace"
                         android:scrollHorizontally="true"
-                        android:text="Starting Rauf Glory Pro..."
+                        android:text="Starting RAUF BR RANK GLORY..."
                         android:textColor="#E4E4E7"
                         android:textSize="10sp" />
                 </HorizontalScrollView>
@@ -750,7 +750,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="monospace"
                     android:scrollHorizontally="true"
-                    android:text="Starting Rauf Glory Pro...\n"
+                    android:text="Starting RAUF BR RANK GLORY...\n"
                     android:textColor="#E4E4E7"
                     android:textSize="10.5sp" />
             </HorizontalScrollView>
@@ -1233,7 +1233,7 @@
                         android:gravity="center"
                         android:orientation="vertical"
                         android:padding="8dp">
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="title" android:text="Rauf Glory (100% RAM)" android:textColor="#FFFFFF" android:textSize="11sp" android:textStyle="bold" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="title" android:text="RAUF BR Rank Glory (Encrypted)" android:textColor="#FFFFFF" android:textSize="11sp" android:textStyle="bold" />
                         <TextView android:id="@+id/tvModRamEngine" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="sub" android:text="AES-256 Loaded ✓" android:textColor="#D4D4D8" android:textSize="10sp" />
                     </LinearLayout>
                 </LinearLayout>

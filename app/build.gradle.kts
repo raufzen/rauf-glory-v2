@@ -12,8 +12,8 @@ android {
         applicationId = "com.rauf.gloryv2"
         minSdk = 24
         targetSdk = 34
-        versionCode = 29
-        versionName = "7.0"
+        versionCode = 30
+        versionName = "8.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -62,7 +62,7 @@ chaquopy {
             install("httpx")
             install("aiohttp")
             install("pycryptodome")
-            install("protobuf")
+            install("protobuf>=7.35.1,<8")
             install("protobuf-decoder")
             install("google-play-scraper")
             install("colorama")

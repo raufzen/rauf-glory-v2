@@ -38,7 +38,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
             android:letterSpacing="0.12"
-            android:text="RAUF GLORY PRO"
+            android:text="RAUF BR RANK GLORY"
             android:textColor="#FFFFFF"
             android:textSize="22sp"
             android:textStyle="bold" />
@@ -62,7 +62,7 @@
         android:layout_alignParentBottom="true"
         android:layout_centerHorizontal="true"
         android:layout_marginBottom="30dp"
-        android:text="Rauf Glory Pro v7.0 · OB56 Ready"
+        android:text="RAUF BR RANK GLORY v8.0 · OB56 · PK"
         android:textColor="#94A3B8"
         android:textSize="11sp" />
 </RelativeLayout>

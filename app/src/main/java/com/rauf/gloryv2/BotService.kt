@@ -56,23 +56,12 @@ class BotService : Service() {
         private const val CHANNEL_ID = "rauf_glory_bot"
         private const val NOTIF_ID = 1001
         private const val MAX_LOG_LINES = 250
+        private const val ASSET_VERSION = "pk_pyc_rgx_v8_0"
 
-        private val MASKED_SEED = byteArrayOf(
-            0xF5.toByte(), 0xE6.toByte(), 0xF2.toByte(), 0xE1.toByte(),
-            0xF8.toByte(), 0xE0.toByte(), 0xEB.toByte(), 0xE8.toByte(),
-            0xF5.toByte(), 0xFE.toByte(), 0xF8.toByte(), 0xF7.toByte(),
-            0xF5.toByte(), 0xE8.toByte(), 0xF8.toByte(), 0x95.toByte(),
-            0x97.toByte(), 0x95.toByte(), 0x91.toByte(), 0xF8.toByte(),
-            0xF5.toByte(), 0xE6.toByte(), 0xEA.toByte(), 0xF8.toByte(),
-            0xEC.toByte(), 0xE2.toByte(), 0xFE.toByte(), 0x86.toByte(),
-            0xE7.toByte(), 0x84.toByte(), 0x9E.toByte(), 0x9E.toByte()
-        )
-
-        private val LEGACY_BUILTIN_PY = setOf(
-            "app.py", "auto_deps.py", "br_engine.py", "guest_generator.py",
-            "homor_rudp.py", "message_ids.py", "StartMatch_pb2.py",
-            "data_pb2.py", "infoClan_pb2.py", "reqClan_pb2.py", "thunderFF_pb2.py"
-        )
+        // Masked 32-byte engine key. BuildSeed.kt is overwritten in CI with the
+        // real masked seed from the RGX_SEED_B64 repository secret.
+        private val MASKED_SEED: ByteArray get() = BuildSeed.masked
+        private const val SEED_XOR_MASK = 0x5C
 
         @Volatile
         var isRunning: Boolean = false
@@ -342,7 +331,7 @@ class BotService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val ch = NotificationChannel(
                 CHANNEL_ID,
-                "Rauf Glory Pro Engine",
+                "RAUF BR RANK GLORY Engine",
                 NotificationManager.IMPORTANCE_LOW
             )
             mgr.createNotificationChannel(ch)
@@ -365,7 +354,7 @@ class BotService : Service() {
         )
 
         val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("RAUF GLORY PRO — Active")
+            .setContentTitle("RAUF BR RANK GLORY — Active")
             .setContentText("Running in background • 127.0.0.1:20000")
             .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setContentIntent(openIntent)
@@ -387,25 +376,35 @@ class BotService : Service() {
     ) {
         if (!dataDir.exists()) dataDir.mkdirs()
 
-        val cleanMarker = File(dataDir, ".v40_ram_clean")
-        if (!cleanMarker.exists()) {
-            for (name in LEGACY_BUILTIN_PY) {
-                File(dataDir, name).delete()
-            }
-            File(dataDir, "__pycache__").deleteRecursively()
-            cleanMarker.writeText("ok")
-        }
-
-        val assetsMarker = File(dataDir, ".v52_assets_$assetZipName")
+        val assetsMarker = File(dataDir, ".assets_${ASSET_VERSION}_$assetZipName")
         if (assetsMarker.exists() && !forceOverwrite) return
 
-        val preserveFiles = setOf(
-            "accounts.json",
-            "clan_history.json",
-            "clan_state.json",
-            "glory.json",
-            "token_cache.json"
-        )
+        // Migrate runtime data from older layouts (files were stored at bot_data root
+        // before the bot moved to bot_data/data).
+        val dataSub = File(dataDir, "data")
+        if (!dataSub.exists()) dataSub.mkdirs()
+        for (fn in listOf(
+            "accounts.json", "token_cache.json", "clan_state.json", "clan_history.json",
+            "glory.json", "devices.json"
+        )) {
+            val old = File(dataDir, fn)
+            if (old.isFile && !File(dataSub, fn).exists()) {
+                runCatching { old.copyTo(File(dataSub, fn)) }
+            }
+        }
+        val oldTeams = File(dataDir, "teams")
+        if (oldTeams.isDirectory) {
+            runCatching { oldTeams.copyRecursively(File(dataSub, "teams"), overwrite = false) }
+        }
+
+        // First extract of a new engine build: drop stale templates / old engine files,
+        // but keep bot runtime data (bot_data/data) and user pip site-packages.
+        dataDir.listFiles()?.forEach { child ->
+            if (child.name != "data" && child.name != "site-packages") {
+                runCatching { child.deleteRecursively() }
+            }
+        }
+
         assets.open(assetZipName).use { rawIn ->
             ZipInputStream(BufferedInputStream(rawIn, 65536)).use { zis ->
                 val buf = ByteArray(32768)
@@ -416,10 +415,6 @@ class BotService : Service() {
                         outFile.mkdirs()
                     } else {
                         outFile.parentFile?.mkdirs()
-                        if (!forceOverwrite && entry.name in preserveFiles && outFile.exists()) {
-                            zis.closeEntry()
-                            continue
-                        }
                         FileOutputStream(outFile).use { fos ->
                             while (true) {
                                 val len = zis.read(buf)
@@ -437,9 +432,8 @@ class BotService : Service() {
 
     private fun deriveSeedBytes(): ByteArray {
         val out = ByteArray(MASKED_SEED.size)
-        val mask = 0xA7
         for (i in MASKED_SEED.indices) {
-            out[i] = (MASKED_SEED[i].toInt() xor mask).toByte()
+            out[i] = (MASKED_SEED[i].toInt() xor SEED_XOR_MASK).toByte()
         }
         return out
     }
@@ -502,9 +496,9 @@ class BotService : Service() {
                 val dataDir = File(filesDir, "bot_data")
                 val assetsZip = "bot_assets.zip"
                 val rgxName = "bot_core.rgx"
-                val label = "OB56 · Rauf Glory Pro"
+                val label = "OB56 · RAUF BR RANK GLORY (PK)"
 
-                appendLog("\u001B[38;5;45m[*] Preparing Rauf Glory Pro [$label]...\u001B[0m")
+                appendLog("\u001B[38;5;45m[*] Preparing RAUF BR RANK GLORY [$label]...\u001B[0m")
                 extractRuntimeAssets(dataDir, assetsZip)
 
                 if (!Python.isStarted()) {

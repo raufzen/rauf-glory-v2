@@ -169,7 +169,7 @@ class FloatingWindowService : Service() {
             setPadding(0, 0, 0, dp(6))
         }
         val tvTitle = TextView(this).apply {
-            text = "RAUF GLORY · FLOAT"
+            text = "RAUF · FLOAT"
             textSize = 12f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor("#38D5FF"))
