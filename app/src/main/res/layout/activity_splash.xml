@@ -62,7 +62,7 @@
         android:layout_alignParentBottom="true"
         android:layout_centerHorizontal="true"
         android:layout_marginBottom="30dp"
-        android:text="RAUF BR RANK GLORY v8.3 · OB56 · PK"
+        android:text="RAUF BR RANK GLORY v8.4 · OB56 · PK"
         android:textColor="#94A3B8"
         android:textSize="11sp" />
 </RelativeLayout>
