@@ -56,7 +56,7 @@ class BotService : Service() {
         private const val CHANNEL_ID = "rauf_glory_bot"
         private const val NOTIF_ID = 1001
         private const val MAX_LOG_LINES = 250
-        private const val ASSET_VERSION = "pk_pyc_rgx_v8_0"
+        private const val ASSET_VERSION = "rxt_ob56_v8_5"
 
         // Masked 32-byte engine key. BuildSeed.kt is overwritten in CI with the
         // real masked seed from the RGX_SEED_B64 repository secret.
@@ -377,7 +377,7 @@ class BotService : Service() {
         if (!dataDir.exists()) dataDir.mkdirs()
 
         val assetsMarker = File(dataDir, ".assets_${ASSET_VERSION}_$assetZipName")
-        if (assetsMarker.exists() && !forceOverwrite) return
+        if (assetsMarker.exists() && File(dataDir, "templates/dashboard.html").exists() && !forceOverwrite) return
 
         // Migrate runtime data from older layouts (files were stored at bot_data root
         // before the bot moved to bot_data/data).
