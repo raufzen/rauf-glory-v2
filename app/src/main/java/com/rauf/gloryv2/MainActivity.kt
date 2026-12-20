@@ -459,11 +459,17 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
+        webDashboard.isVerticalScrollBarEnabled = true
+        webDashboard.isHorizontalScrollBarEnabled = false
+        webDashboard.isNestedScrollingEnabled = true
         webDashboard.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
             databaseEnabled = true
+            useWideViewPort = true
+            loadWithOverviewMode = true
         }
+        webDashboard.requestFocusFromTouch()
         webDashboard.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 webLoadedOnce = true

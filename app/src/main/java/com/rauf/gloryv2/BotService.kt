@@ -56,7 +56,7 @@ class BotService : Service() {
         private const val CHANNEL_ID = "rauf_glory_bot"
         private const val NOTIF_ID = 1001
         private const val MAX_LOG_LINES = 250
-        private const val ASSET_VERSION = "rxt_ob56_v8_5"
+        private const val ASSET_VERSION = "rxt_ob56_v8_6"
 
         // Masked 32-byte engine key. BuildSeed.kt is overwritten in CI with the
         // real masked seed from the RGX_SEED_B64 repository secret.
